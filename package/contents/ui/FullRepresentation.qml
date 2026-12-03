@@ -66,7 +66,7 @@ Item {
 
     PresetTitle {
         announce: root.cfg.showTitles && root.expanded
-        text: root.presetName
+        text: vis.presetName
         anchors { left: parent.left; right: controls.left; bottom: parent.bottom; margins: Kirigami.Units.largeSpacing }
     }
 

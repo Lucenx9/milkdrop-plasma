@@ -21,6 +21,7 @@ Window {
     onVisibilityChanged: if (win.visibility === Window.Minimized) root.fullscreen = false
 
     Visualizer {
+        id: vis
         anchors.fill: parent
         analyzer: root.analyzer
         presetIndex: root.presetIndex
@@ -32,7 +33,7 @@ Window {
 
     PresetTitle {
         announce: root.cfg.showTitles
-        text: root.presetName
+        text: vis.presetName
         font.pixelSize: Math.round(Kirigami.Theme.defaultFont.pixelSize * 2.4)
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Kirigami.Units.gridUnit * 2 }
     }
