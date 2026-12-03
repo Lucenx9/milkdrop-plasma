@@ -33,6 +33,7 @@ Item {
         analyzer: root.analyzer
         presetIndex: root.presetIndex
         blendSeconds: root.pendingBlend
+        reduceFlashing: root.cfg.reduceFlashing
         running: root.expanded && !root.fullscreen
         onPresetNamesChanged: root.setPresetNames(presetNames)
     }

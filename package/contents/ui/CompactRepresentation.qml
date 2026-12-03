@@ -71,6 +71,7 @@ MouseArea {
             renderScale: root.cfg.panelQuality
             presetIndex: root.presetIndex
             blendSeconds: root.pendingBlend
+        reduceFlashing: root.cfg.reduceFlashing
             running: !root.expanded && !root.fullscreen && !root.silent
             onPresetNamesChanged: root.setPresetNames(presetNames)
             Component.onCompleted: root.setPresetNames(presetNames)

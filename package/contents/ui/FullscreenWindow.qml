@@ -25,6 +25,7 @@ Window {
         analyzer: root.analyzer
         presetIndex: root.presetIndex
         blendSeconds: root.pendingBlend
+        reduceFlashing: root.cfg.reduceFlashing
         running: win.visible && win.visibility !== Window.Minimized
     }
 

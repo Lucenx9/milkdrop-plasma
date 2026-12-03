@@ -75,9 +75,11 @@ The visualizer fills its parent item.
 Visualizer {
     analyzer: audio            // AudioAnalyzer, or null for internal synthetic audio
     running: true              // false stops all frame updates and the feedback texture
-    renderScale: 1.0           // multiplier for the internal resolution (the panel uses 0.5)
+    renderScale: 1.0           // multiplier for the internal resolution (panel quality)
     presetIndex: 0             // read/write
     blendSeconds: 2.7          // the blend time when the preset changes
+    reduceFlashing: false      // true: brighten, solarize and invert keep the preset base value
+    readonly property bool supported // false with the Qt Quick software renderer
     readonly property var presetNames
     readonly property string presetName
     function next(hardCut)     // hardCut true = change with no blend
@@ -157,9 +159,10 @@ The names are the same as in MilkDrop, where possible.
 - **Popup**: the `Visualizer` fills the popup. The controls show when the pointer is on the popup.
 - **Keys**: Space next, Backspace previous, H hard cut, R random, L lock, F full screen, Esc close the full screen.
 - **Settings**: time between presets (16 s plus a random 0–10 s, as in MilkDrop), blend time (2.7 s),
-  random order (on) and hard cuts on loud beats (on).
+  random order (on), hard cuts on loud beats (on) and reduce flashing light (off).
   Other settings are lock (off), panel quality, panel size and audio sensitivity.
 - **Hard cuts** are the same as in MilkDrop. If `bass + mid + treb` is more than `3 × thresh`,
   the widget changes to a random preset immediately and multiplies `thresh` by 2.
   Then `thresh` decreases to 2.5 again with the MilkDrop constant (ln 4 over 60 s).
   Therefore, the excess decreases by half every 30 s. `main.qml` contains this logic.
+  The lock and the setting to reduce flashing light prevent hard cuts.

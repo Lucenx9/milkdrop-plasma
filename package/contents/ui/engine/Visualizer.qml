@@ -17,6 +17,7 @@ Item {
     property real renderScale: 1
     property int presetIndex: 0
     property real blendSeconds: 2.7
+    property bool reduceFlashing: false
     readonly property var presetNames: player.bank.map((p, i) => p.name || ("Preset " + (i + 1)))
     readonly property string presetName: presetNames[player.wrap(presetIndex)] || ""
 
@@ -280,8 +281,10 @@ Item {
         readonly property vector3d topRight: Runtime.cornerTint(1, tintTime, player.tintSeed, player.state.shader)
         readonly property vector3d bottomLeft: Runtime.cornerTint(2, tintTime, player.tintSeed, player.state.shader)
         readonly property vector3d bottomRight: Runtime.cornerTint(3, tintTime, player.tintSeed, player.state.shader)
-        readonly property vector4d effects: Qt.vector4d(player.state.brighten, player.state.darken,
-                                                         player.state.solarize, player.state.invert)
+        // With reduceFlashing, a preset equation cannot switch brighten, solarize or invert on the beat.
+        readonly property var steady: root.reduceFlashing && player.current ? player.current.base : player.state
+        readonly property vector4d effects: Qt.vector4d(steady.brighten, player.state.darken,
+                                                         steady.solarize, steady.invert)
         fragmentShader: "../../shaders/comp.frag.qsb"
     }
 }

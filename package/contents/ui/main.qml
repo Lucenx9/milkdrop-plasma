@@ -162,7 +162,7 @@ PlasmoidItem {
     function hardCutCheck(loudness, dt) {
         const floor = 2.5
         const halflife = 60
-        if (cfg.hardCuts && !cfg.locked && !silent && loudness > cutThreshold * 3) {
+        if (cfg.hardCuts && !cfg.reduceFlashing && !cfg.locked && !silent && loudness > cutThreshold * 3) {
             show(randomOther(), 0, true)
             cutThreshold *= 2
         } else {

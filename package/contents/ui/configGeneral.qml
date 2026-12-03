@@ -7,6 +7,7 @@ Kirigami.FormLayout {
     property real cfg_blendSeconds
     property alias cfg_randomOrder: randomOrder.checked
     property alias cfg_hardCuts: hardCuts.checked
+    property alias cfg_reduceFlashing: reduceFlashing.checked
     property alias cfg_locked: locked.checked
     property alias cfg_showTitles: showTitles.checked
     property real cfg_panelQuality
@@ -46,6 +47,14 @@ Kirigami.FormLayout {
     QQC2.CheckBox {
         id: hardCuts
         text: i18n("Change the preset immediately on loud beats")
+        enabled: !reduceFlashing.checked
+    }
+
+    QQC2.CheckBox {
+        id: reduceFlashing
+        text: i18n("Reduce flashing light")
+        QQC2.ToolTip.text: i18n("Beats do not change the colors or the preset immediately.")
+        QQC2.ToolTip.visible: hovered
     }
 
     QQC2.CheckBox {
@@ -65,6 +74,7 @@ Kirigami.FormLayout {
 
     QQC2.ComboBox {
         Kirigami.FormData.label: i18n("Panel quality:")
+        implicitContentWidthPolicy: QQC2.ComboBox.WidestText
         readonly property var scales: [0.5, 0.75, 1.0]
         model: [i18n("Low (less battery use)"), i18n("Medium"), i18n("High")]
         currentIndex: {
@@ -76,6 +86,7 @@ Kirigami.FormLayout {
 
     QQC2.ComboBox {
         Kirigami.FormData.label: i18n("Size in the panel:")
+        implicitContentWidthPolicy: QQC2.ComboBox.WidestText
         model: [i18n("Square"), i18n("2 × the panel thickness"), i18n("3 × the panel thickness")]
         currentIndex: Math.min(Math.max(cfg_panelRatio, 1), 3) - 1
         onActivated: index => cfg_panelRatio = index + 1
