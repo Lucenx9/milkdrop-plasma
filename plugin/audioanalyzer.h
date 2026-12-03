@@ -67,6 +67,8 @@ private:
     void openCapture();
     void retryCapture(const QString &error);
     void analyze();
+    void wakeOnSound();
+    void setAnalysisInterval(bool active);
     void setCaptureStatus(bool available, const QString &error);
 
     static constexpr std::chrono::milliseconds InitialRetryDelay{1000};

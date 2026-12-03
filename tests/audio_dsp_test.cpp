@@ -56,6 +56,39 @@ bool levelIncludesEarlyAudio()
     return meter.rms() == 0.5 && AudioDsp::Analyzer{}.analyze(window, 4, 1.0 / 60).level == 0;
 }
 
+bool emptyFramesCountTowardRms()
+{
+    AudioDsp::LevelMeter meter;
+    meter.addSilence(3);
+    const bool silent = !meter.hasSignal() && meter.rms() == 0;
+    meter.add(1, -1);
+    return silent && meter.hasSignal() && meter.rms() == 0.5;
+}
+
+bool silenceChangesAnalysisRate()
+{
+    using namespace std::chrono_literals;
+    const std::chrono::steady_clock::time_point start{};
+    AudioDsp::AnalysisPacing pacing;
+    return pacing.needsAnalysis(true, 0, start)
+        && pacing.needsAnalysis(true, 0, start + 2499ms)
+        && !pacing.needsAnalysis(true, 0, start + 2500ms)
+        && !pacing.needsAnalysis(true, 0, start + 10s)
+        && pacing.needsAnalysis(true, 1e-10, start + 11s)
+        && pacing.needsAnalysis(true, 0, start + 12s);
+}
+
+bool captureGapRestartsSilencePeriod()
+{
+    using namespace std::chrono_literals;
+    const std::chrono::steady_clock::time_point start{};
+    AudioDsp::AnalysisPacing pacing;
+    return pacing.needsAnalysis(true, 0, start)
+        && !pacing.needsAnalysis(false, 0, start + 1s)
+        && pacing.needsAnalysis(true, 0, start + 4s)
+        && !pacing.needsAnalysis(true, 0, start + 7s);
+}
+
 // A ring of 4 frames. The frame at byte 28 continues at the start of the ring.
 bool ringWraps()
 {
@@ -91,6 +124,9 @@ int main()
         {silenceIsNeutral, "Silence must give neutral bands and zero RMS."},
         {waveformCoversWindow, "The RMS level and the waveform must use the full stereo window."},
         {levelIncludesEarlyAudio, "The capture level must include sound before the waveform window."},
+        {emptyFramesCountTowardRms, "Empty frames must count toward the capture RMS."},
+        {silenceChangesAnalysisRate, "Sustained silence must stop analysis until sound returns."},
+        {captureGapRestartsSilencePeriod, "A new stream must have its own silence period."},
         {ringWraps, "A frame at the end of the ring must continue at the start."},
     };
     for (const auto &check : checks) {

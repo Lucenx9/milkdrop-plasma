@@ -1,8 +1,10 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 namespace AudioDsp
 {
@@ -33,11 +35,22 @@ class LevelMeter
 {
 public:
     void add(double left, double right);
+    void addSilence(std::size_t frames) { m_frames += frames; }
+    bool hasSignal() const { return m_sumSquares > 0; }
     double rms() const;
 
 private:
     double m_sumSquares = 0;
     std::size_t m_frames = 0;
+};
+
+class AnalysisPacing
+{
+public:
+    bool needsAnalysis(bool available, double level, std::chrono::steady_clock::time_point now);
+
+private:
+    std::optional<std::chrono::steady_clock::time_point> m_silenceStart;
 };
 
 class Analyzer

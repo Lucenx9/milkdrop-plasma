@@ -106,6 +106,18 @@ double LevelMeter::rms() const
     return m_frames == 0 ? 0 : std::sqrt(m_sumSquares / (2 * m_frames));
 }
 
+bool AnalysisPacing::needsAnalysis(bool available, double level, std::chrono::steady_clock::time_point now)
+{
+    if (!available || level > 0) {
+        m_silenceStart.reset();
+        return available;
+    }
+    if (!m_silenceStart) {
+        m_silenceStart = now;
+    }
+    return now - *m_silenceStart < std::chrono::milliseconds{2500};
+}
+
 Result Analyzer::analyze(const Samples &samples, double gain, double elapsedSeconds)
 {
     Result result;
