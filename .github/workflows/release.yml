@@ -1,0 +1,208 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag in vX.Y.Z format. Leave empty when you dispatch from the tag."
+        required: false
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Debian trixie has the target versions: Qt 6.8, Plasma 6.3 and PipeWire 1.4.
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      commit: ${{ steps.metadata.outputs.commit }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Resolve and validate the version tag
+        id: resolve
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_TAG" ]; then
+            if [ "$REF_TYPE" = "tag" ] && [ "$INPUT_TAG" != "$REF_NAME" ]; then
+              echo "Error: tag input ($INPUT_TAG) does not match dispatched tag ($REF_NAME)." >&2
+              exit 1
+            fi
+            tag="$INPUT_TAG"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            tag="$REF_NAME"
+          else
+            echo "Error: dispatch this workflow from a vX.Y.Z tag or set the tag input." >&2
+            exit 1
+          fi
+
+          if ! [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Error: tag '$tag' does not match vX.Y.Z." >&2
+            exit 1
+          fi
+
+          if [ "$(uname -m)" != "x86_64" ]; then
+            echo "Error: expected x86_64 runner, got $(uname -m)." >&2
+            exit 1
+          fi
+
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Install the build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git cmake ninja-build pkgconf \
+            extra-cmake-modules g++ qt6-base-dev qt6-declarative-dev qt6-shadertools-dev \
+            libplasma-dev libpipewire-0.3-dev nodejs appstream rustup libarchive-dev
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.resolve.outputs.tag }}
+          persist-credentials: false
+
+      - name: Verify the tag matches package metadata
+        id: metadata
+        env:
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          version=$(node -p 'require("./package/metadata.json").KPlugin.Version')
+          if [ "$RELEASE_TAG" != "v$version" ]; then
+            echo "Tag $RELEASE_TAG does not match version $version." >&2
+            exit 1
+          fi
+          printf 'commit=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Install the Rust toolchain
+        run: rustup default 1.94.0
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+
+      - name: Build the plugin and compile the shaders
+        run: cmake --build build --parallel
+
+      - name: Run the tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Install to a staging directory
+        run: |
+          DESTDIR="$PWD/stage" cmake --install build
+          find stage -name qmldir -o -name '*.qsb' -o -name metadata.json | sort
+          test -x stage/usr/share/plasma/plasmoids/io.github.lucenx9.milkdrop/contents/bin/milkdrop-preset-renderer
+
+      - name: Check the preset syntax
+        run: node -e "global.eval(require('fs').readFileSync('package/contents/ui/presets/Presets.js','utf8').replace('.pragma library',''));if(!presets.length)process.exit(1);console.log(presets.length,'presets')"
+
+      - name: Validate the AppStream metadata
+        run: appstreamcli validate --no-net --explain build/*.appdata.xml
+
+      - name: Check the shell script
+        run: sh -n install.sh
+
+      - name: Package and verify the release archive
+        env:
+          ASSET_NAME: milkdrop-plasma-debian-13-x86_64.tar.gz
+        run: |
+          install_root="$PWD/stage/usr/share/plasma/plasmoids"
+          mkdir -p dist
+          tar -C "$install_root" -czf "$PWD/dist/$ASSET_NAME" io.github.lucenx9.milkdrop
+          build/tests/widget_update_test "dist/$ASSET_NAME" "$install_root/io.github.lucenx9.milkdrop"
+
+      - name: Upload the release archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-asset
+          path: dist/milkdrop-plasma-debian-13-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download the release archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-asset
+          path: dist
+
+      - name: Create or update the draft and publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+          RELEASE_COMMIT: ${{ needs.build.outputs.commit }}
+          ASSET_NAME: milkdrop-plasma-debian-13-x86_64.tar.gz
+          ASSET_PATH: dist/milkdrop-plasma-debian-13-x86_64.tar.gz
+        run: |
+          set -euo pipefail
+          test -f "$ASSET_PATH"
+
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)
+          if [ "$commit" != "$RELEASE_COMMIT" ]; then
+            echo "Tag $RELEASE_TAG moved after checkout." >&2
+            exit 1
+          fi
+
+          error_log=$(mktemp)
+          trap 'rm -f "$error_log"' EXIT
+          if view_output=$(gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json isDraft,assets 2>"$error_log"); then
+            is_draft=$(jq -r '.isDraft' <<< "$view_output")
+            has_asset=$(jq -r --arg name "$ASSET_NAME" '[.assets[].name] | index($name) != null' <<< "$view_output")
+            if [ "$is_draft" = "false" ]; then
+              if [ "$has_asset" = "true" ]; then
+                echo "Release $RELEASE_TAG is already published with $ASSET_NAME."
+                exit 0
+              fi
+              echo "Error: release $RELEASE_TAG is already published without $ASSET_NAME." >&2
+              exit 1
+            fi
+          else
+            if ! grep -qi 'release not found' "$error_log"; then
+              cat "$error_log" >&2
+              exit 1
+            fi
+            # Use a draft to add the asset before GitHub locks the release.
+            gh release create "$RELEASE_TAG" \
+              -R "$GITHUB_REPOSITORY" \
+              --draft \
+              --verify-tag \
+              --title "$RELEASE_TAG" \
+              --generate-notes
+          fi
+
+          gh release upload "$RELEASE_TAG" "$ASSET_PATH" \
+            -R "$GITHUB_REPOSITORY" \
+            --clobber
+
+          uploaded=$(gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json assets \
+            | jq -r --arg name "$ASSET_NAME" '[.assets[].name] | index($name) != null')
+          if [ "$uploaded" != "true" ]; then
+            echo "Error: $ASSET_NAME is not attached to draft release $RELEASE_TAG." >&2
+            exit 1
+          fi
+
+          gh release edit "$RELEASE_TAG" \
+            -R "$GITHUB_REPOSITORY" \
+            --draft=false \
+            --prerelease=false

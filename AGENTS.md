@@ -6,7 +6,8 @@ Write all English text in ASD-STE100 Simplified Technical English. This file is 
 
 ## What we keep
 
-1. **Low idle cost.** The widget stays in the panel all day. When `running` is false, or the panel item is in silence, no frame, timer or animation continues.
+1. **Low idle cost.** Stop all visualizer frames, timers, and animations during silence or when `running` is false.
+   The daily update check can run when the visualizer stops.
 2. **MilkDrop fidelity.** The audio analysis, warp, comp, blends and hard cuts follow the real MilkDrop source. Read [docs/milkdrop-notes.md](docs/milkdrop-notes.md) before you change the engine, the DSP or the presets.
 3. **Plasma-native interface.** Use Kirigami units, Plasma components and the theme colors. The visualizer is the only bold element.
 4. **Simplified Technical English.** README, docs, comments, i18n strings, commit messages and PR bodies follow [ASD-STE100](https://www.asd-ste100.org/): sentences of 20 words (procedures) or 25 words (descriptions) maximum, one instruction for each procedural sentence, active voice, imperative in procedures, approved words, no contractions.

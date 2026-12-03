@@ -22,7 +22,6 @@ set_target_properties(lactea_capi PROPERTIES IMPORTED_LOCATION "${lactea_library
 add_dependencies(lactea_capi lactea_build)
 
 find_package(Threads REQUIRED)
-find_package(LibArchive REQUIRED)
 add_executable(milkdrop-preset-renderer main.cpp renderer.cpp collectionimport.cpp presetarchive.cpp embeddedzip.cpp)
 target_include_directories(milkdrop-preset-renderer PRIVATE "${PROJECT_SOURCE_DIR}/plugin" "${lactea_SOURCE_DIR}/crates/lactea-capi/include")
 target_link_libraries(milkdrop-preset-renderer PRIVATE Qt6::Core LibArchive::LibArchive lactea_capi Threads::Threads ${CMAKE_DL_LIBS})

@@ -80,6 +80,16 @@ If the widget is not in the list, restart Plasma:
 plasmashell --replace &
 ```
 
+## Automatic updates
+
+The complete widget checks GitHub Releases once a day while Plasma runs.
+Automatic updates are on by default on Debian 13 for x86-64.
+When GitHub has a newer stable release, the widget downloads and checks the compatible package.
+Plasma uses the new version after a normal restart. The widget keeps your settings and preset collections.
+
+To stop updates, right-click the widget. Clear **Automatic updates**.
+This setting applies to all Milkdrop Plasma widgets for your user. [GitHub Releases](https://github.com/Lucenx9/milkdrop-plasma/releases)
+
 ## Import preset collections
 
 The widget installation includes the Lactea renderer. The preset files are available from the collection publishers.
