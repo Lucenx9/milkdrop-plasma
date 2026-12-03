@@ -117,8 +117,8 @@ This slow tint is an important part of the MilkDrop appearance.
 
 ## Waves
 
-MilkDrop reads 576 samples per channel. Its default display filter starts with the first sample.
-Each subsequent output uses 25% of the current sample and 75% of the previous output.
+MilkDrop reads 576 samples for each channel. Its default display filter starts with the first sample.
+Each next output uses 25% of the current sample and 75% of the previous output.
 The widget averages each group of four outputs. The FFT and the level meter use the original samples.
 [Display filter](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/vis_milk2/milkdropfs.cpp#L849-L859) and [default filter weight](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/vis_milk2/state.cpp#L572).
 
@@ -127,18 +127,18 @@ The widget keeps the input order across the full window. MilkDrop can align each
 [Sample count](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/vis_milk2/defines.h#L188) and [channel alignment](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/vis_milk2/pluginshell.cpp#L2342).
 
 The table uses input sample positions before the widget averages the samples.
-`L` and `R` include the wave scale. The widget draws up to 120 points per trace.
+`L` and `R` include the wave scale. The widget draws up to 120 points for each trace.
 [Wave equations](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/vis_milk2/milkdropfs.cpp#L2781-L3155).
 
 | Mode | Shape | Input and motion |
 |---|---|---|
-| 0 | Circle | The radius uses 240 right samples from position 120. A cosine blend closes the seam. The angle increases by 0.2 radians per second. |
+| 0 | Circle | The radius uses 240 right samples from position 120. A cosine blend closes the seam. The angle increases by 0.2 radians each second. |
 | 1 | Spiral scope | The first 240 right samples set the radius. The angle is `1.57 × L[i+32] + 2.3 × time`. |
 | 2 | XY scope | The coordinates are `R[i]` and `L[i+32]` for 480 positions. The trace has low alpha. |
 | 3 | XY scope with treble control | The coordinates are the same as mode 2. Alpha varies with the square of the treble level. |
 | 4 | Horizontal line | The left channel sets the height. The right channel at offset 25 changes the horizontal position. Mystery controls momentum on both axes. |
-| 5 | Explosive hash | The coordinates are `R[i] × L[i+32] + L[i] × R[i+32]` and `R[i]² − L[i+32]²`. They rotate by 0.3 radians per second. |
-| 6 | Angled line | Mystery sets the angle. The left channel moves the line across its direction. Wave X sets its transverse position. |
+| 5 | Explosive hash | The coordinates are `R[i] × L[i+32] + L[i] × R[i+32]` and `R[i]² − L[i+32]²`. They rotate by 0.3 radians each second. |
+| 6 | Angled line | Mystery sets the angle. The left channel moves the line across its direction. Wave X sets its position across the line. |
 | 7 | Two channel lines | Each line moves like mode 6 with its own channel. The two offsets from the center line are `+waveY²` and `−waveY²`. |
 | 8 | Spectrum bars | The widget draws vertical bars for the spectrum bins. |
 | 9 | Radial spectrum | The widget draws the spectrum bars around a circle. |
@@ -162,7 +162,7 @@ MilkDrop also inserts intermediate vertices before it draws the wave. [Wave draw
 
 ## Items for a later version
 
-- Custom shapes. These are textured polygons that read the previous frame. They give the kaleidoscope effect.
+- Custom shapes. These are textured polygons that read the previous frame. The `fold` warp field gives only a simple kaleidoscope.
 - Motion vectors.
 - Custom equations that run for each pixel.
 - A parser for `.milk` files.

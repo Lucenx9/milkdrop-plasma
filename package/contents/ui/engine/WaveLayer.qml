@@ -11,7 +11,7 @@ Shape {
     readonly property real shortSide: Math.min(width, height)
     readonly property real pen: Math.max(0.9, shortSide / 450 * state.waveThick)
     readonly property real stroke: mode === 8 ? Math.max(pen, 0.008 * width)
-                                 : mode === 9 ? Math.max(pen, 0.005 * shortSide) : dotted ? 1.8 * pen : pen
+                                 : mode === 9 ? Math.max(pen, 0.005 * shortSide) : dotted ? 1.8 * pen : pen // no dots for the spectrum
     readonly property color ink: Qt.rgba(state.waveR, state.waveG, state.waveB, waveAlpha)
     readonly property color aura: Qt.rgba(state.waveR, state.waveG, state.waveB, waveAlpha * 0.16)
     preferredRendererType: Shape.CurveRenderer
@@ -22,10 +22,12 @@ Shape {
         const size = Math.max(0, Math.min(3, Math.round(Math.log2(Math.max(1, width) / 256))))
         if (mode === 1)
             alpha *= 1.25
+        // MilkDrop draws 480 overlapping vertices in these modes. This layer draws 120,
+        // so 4 × the alpha gives approximately the same brightness.
         if (mode === 2 || mode === 5)
-            alpha *= 0.07 + 0.02 * size
+            alpha *= 4 * (0.07 + 0.02 * size)
         if (mode === 3)
-            alpha = [0.075, 0.15, 0.22, 0.33][size] * 1.3 * audio.treb * audio.treb
+            alpha = 4 * [0.075, 0.15, 0.22, 0.33][size] * 1.3 * audio.treb * audio.treb
         if (s.waveModAlphaByVolume) {
             const volume = (audio.bass + audio.mid + audio.treb) / 3
             alpha *= (volume - 0.75) / 0.20
@@ -55,7 +57,7 @@ Shape {
             points.push(Qt.point(cx + shortSide / 2 * radius * Math.cos(angle),
                                  cy + shortSide / 2 * radius * Math.sin(angle)))
         }
-        if (mode === 0)
+        if (mode === 0 && !dotted)
             points.push(points[0])
         return [points]
     }
@@ -90,7 +92,8 @@ Shape {
 
     function scriptLine(s, audio) {
         const points = []
-        const samples = Math.max(2, Math.min(480, Math.floor(width / 3)))
+        // The MilkDrop texture is never narrower than 256 pixels. A small panel item uses that width.
+        const samples = Math.min(480, Math.floor(Math.max(256, width) / 3))
         const start = (480 - samples) / 2
         const count = Math.min(120, samples)
         const momentum = 0.7 + 0.25 * s.waveMystery
@@ -124,7 +127,7 @@ Shape {
         const horizontal = limits(-dy * shift, dx), vertical = limits(dx * shift, dy)
         const begin = Math.max(horizontal[0], vertical[0])
         const end = Math.min(horizontal[1], vertical[1])
-        const samples = Math.max(2, Math.min(240, Math.floor(width / 3)))
+        const samples = Math.min(240, Math.floor(Math.max(256, width) / 3))
         const count = Math.max(2, Math.ceil(samples / 4))
         const start = (480 - samples) / 2
         const separation = mode === 7 ? s.waveY * s.waveY : 0
@@ -193,7 +196,7 @@ Shape {
             lines = polarScope(s, audio, time)
         else
             lines = stereoScope(s, audio, time)
-        paths = dotted ? dots(lines) : lines
+        paths = dotted && mode < 8 ? dots(lines) : lines
     }
 
     ShapePath {

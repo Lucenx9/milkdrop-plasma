@@ -436,9 +436,11 @@ var presets = [
             s.warp = 1.35 + 0.85 * bp;
             var beat = Math.min(1, Math.max(0, t.bass - 1.25));
             q.beat += (beat - q.beat) * (1 - Math.pow(0.8, 30 / t.fps));
-            s.invert = 0.45 * q.beat;
+            // The beat changes the hue of the scope. A partial invert makes the frame grey.
+            s.waveG = 0.25 + 0.6 * q.beat;
+            s.waveB = 1.0 - 0.5 * q.beat;
             s.waveThick = 3.0 + 1.6 * tp;
-            s.shader = 0.55 + 0.3 * (tp < 1.5 ? tp : 1.5);
+            s.shader = 0.55 + 0.3 * (tp < 1.5 ? tp : 1.5) + 0.15 * q.beat;
         }
     },
 

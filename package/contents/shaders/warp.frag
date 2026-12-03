@@ -30,7 +30,7 @@ vec2 warpUV(vec2 xy, float rad, vec4 m, vec4 stretchAt, vec4 warp, vec4 f, vec4 
     float invZoom = exp2(-logZoom * exp2(m.y * (rad * 2.0 - 1.0)));
     vec2 p = xy * viewport.xy;
     if (sector > 0.0) {
-        // Use a nonzero x for atan on the vertical axis.
+        // atan needs an x that is not zero on the vertical axis.
         float ang = atan(p.y, mix(1.0e-7, p.x, sign(abs(p.x))));
         ang = abs(mod(ang + sector * 0.5, sector) - sector * 0.5);
         p = rad * vec2(cos(ang), sin(ang));

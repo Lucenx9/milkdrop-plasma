@@ -28,7 +28,7 @@ main.qml ── CompactRepresentation (panel) / FullRepresentation (popup) / Ful
 |---|---|---|
 | `CMakeLists.txt`, `plugin/`, `install.sh`, `tests/` | Audio | The C++ QML module, the build, the installation and the test |
 | `package/contents/ui/engine/`, `package/contents/shaders/` | Engine | `Visualizer.qml`, the shaders and the preset runtime |
-| `package/contents/ui/presets/Presets.js` | Presets | The 18 presets |
+| `package/contents/ui/presets/Presets.js` | Presets | The 21 presets |
 | `package/metadata.json`, `package/contents/ui/*.qml`, `package/contents/config/` | Interface | The panel item, the popup, the full screen and the settings |
 
 ## Interface 1: `AudioAnalyzer` (C++)
@@ -46,7 +46,7 @@ Therefore, an environment variable is not necessary for Plasma to find the modul
 | `bass`, `mid`, `treb` | real, read only | The band energy divided by the long-term average. Refer to `milkdrop-notes.md`. Music gives approximately 1.0. A beat gives more than 1.3. Silence gives 1.0. |
 | `bassAtt`, `midAtt`, `trebAtt` | real, read only | The same values, with more smoothing |
 | `level` | real, read only | The RMS level, from 0 to 1 |
-| `waveformLeft`, `waveformRight` | `QList<qreal>`, read only | 144 points per channel, from −1 to 1. Each point gives the average of four filtered samples. |
+| `waveformLeft`, `waveformRight` | `QList<qreal>`, read only | 144 points for each channel, from −1 to 1. Each point gives the average of four filtered samples. |
 | `spectrum` | `QList<qreal>`, read only | 64 bins on a logarithmic scale, from 0 to 1 |
 | `sensitivity` | real, read/write | The input gain. The default is 1.0. |
 
@@ -140,7 +140,7 @@ During a blend, the two presets use separate objects.
   fold: 0.0,             // 0..16 sectors. The engine rounds to the nearest integer. 0 and 1 are off.
   ripple: 0.0,           // 0..0.25. Adds ripple * sin(rad * rippleFreq - time * rippleSpeed) to zoom.
   rippleFreq: 16.0,      // 0..64 radians for each unit of rad
-  rippleSpeed: 3.0,      // −20..20 radians per second
+  rippleSpeed: 3.0,      // −20..20 radians each second
   warp: 0.0,             // 0..2, the amount of distortion
   warpSpeed: 1.0, warpScale: 1.0,
   dx: 0.0, dy: 0.0,      // translation for each frame (UV units)
