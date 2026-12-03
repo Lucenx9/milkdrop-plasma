@@ -15,5 +15,6 @@ Thank you for your help with Milkdrop Plasma.
 4. Enter the tag in **Run workflow**.
 5. Start the workflow.
 
-The workflow builds and tests the Debian 13 package for x86-64.
-It adds the package to a draft before it publishes the release.
+The workflow builds two packages for Debian 13 on x86-64.
+It tests the `.plasmoid` file with the KDE package installer and the `.tar.gz` file with the widget updater.
+It adds both files to a draft before it publishes the release.
