@@ -12,7 +12,16 @@ PlasmoidItem {
 
     property var presetNames: []
     property int presetIndex: Math.max(0, cfg.lastPreset)
-    readonly property string presetName: presetNames[presetIndex] ?? ""
+    property int importedIndex: 0
+    property real importedBlend: 0
+    readonly property var catalog: catalogLoader.item
+    readonly property var presetInstaller: installerLoader.item
+    readonly property bool useImported: (catalog?.count ?? 0) > 0
+    readonly property int activeIndex: useImported ? importedIndex : presetIndex
+    readonly property int presetCount: useImported ? catalog.count : presetNames.length
+    readonly property string presetName: useImported ? catalog.title(importedIndex) : (presetNames[presetIndex] ?? "")
+    readonly property string catalogNotice: catalogLoader.status === Loader.Error
+        ? i18n("Cannot load the preset collection.") : (catalog?.notice ?? "")
     // The blend time for the next preset change. The engine reads it when presetIndex changes.
     property real pendingBlend: cfg.blendSeconds
     property bool fullscreen: false
@@ -71,24 +80,29 @@ PlasmoidItem {
     }
 
     function show(index, blend, remember) {
-        if (presetNames.length === 0 || index === presetIndex)
+        if (presetCount === 0 || index === activeIndex)
             return
         if (remember)
-            history = history.concat([presetIndex]).slice(-50)
-        pendingBlend = blend
-        presetIndex = index
-        pendingBlend = cfg.blendSeconds
-        cfg.lastPreset = index
+            history = history.concat([activeIndex]).slice(-50)
+        if (useImported) {
+            importedBlend = blend
+            importedIndex = index
+            cfg.lastImportedPreset = catalog.key(index)
+        } else {
+            pendingBlend = blend
+            presetIndex = index
+            pendingBlend = cfg.blendSeconds
+            cfg.lastPreset = index
+        }
         autoTimer.schedule()
     }
 
     function randomOther() {
-        const n = presetNames.length
-        return n < 2 ? 0 : (presetIndex + 1 + Math.floor(Math.random() * (n - 1))) % n
+        return presetCount < 2 ? 0 : (activeIndex + 1 + Math.floor(Math.random() * (presetCount - 1))) % presetCount
     }
 
     function next(blend) {
-        show(cfg.randomOrder ? randomOther() : (presetIndex + 1) % presetNames.length, blend, true)
+        show(cfg.randomOrder ? randomOther() : (activeIndex + 1) % presetCount, blend, true)
     }
 
     function previous(blend) {
@@ -97,7 +111,37 @@ PlasmoidItem {
             history = history.slice(0, -1)
             show(index, blend, false)
         } else {
-            show((presetIndex - 1 + presetNames.length) % presetNames.length, blend, false)
+            show((activeIndex - 1 + presetCount) % presetCount, blend, false)
+        }
+    }
+
+    Loader {
+        id: catalogLoader
+        active: root.cfg.presetFolder !== "" && !root.cfg.reduceFlashing
+        source: "engine/PresetCatalog.qml"
+        readonly property url folder: root.cfg.presetFolder
+        onLoaded: item.folder = Qt.binding(() => catalogLoader.folder)
+    }
+
+    Loader {
+        id: installerLoader
+        active: root.analyzer !== null
+        source: "PresetInstaller.qml"
+    }
+
+    Connections {
+        target: root.presetInstaller?.controller ?? null
+        function onInstalled(folder) { root.cfg.presetFolder = folder.toString() }
+    }
+
+    onUseImportedChanged: history = []
+
+    Connections {
+        target: root.catalog
+        function onPresetsChanged() {
+            root.importedBlend = 0
+            const saved = root.catalog.indexOf(root.cfg.lastImportedPreset)
+            root.importedIndex = saved < 0 ? root.catalog.firstVisual() : saved
         }
     }
 

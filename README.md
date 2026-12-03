@@ -39,13 +39,18 @@ This document uses ASD-STE100 Simplified Technical English.
 - The Qt Shader Tools (`qsb`)
 - `pkg-config`
 - A GPU renderer for Qt Quick (OpenGL or Vulkan). The Qt Quick software renderer cannot show the visuals.
+- Rust 1.94 and Cargo to build the renderer for imported presets
+- The development files for libarchive to build the import tool
+- A Vulkan driver to show imported presets
 
 On Debian trixie, these packages supply the requirements:
 
 ```sh
 sudo apt install git cmake make pkgconf extra-cmake-modules g++ qt6-base-dev qt6-declarative-dev \
-  qt6-shadertools-dev libplasma-dev libpipewire-0.3-dev
+  qt6-shadertools-dev libplasma-dev libpipewire-0.3-dev qml6-module-qtquick-dialogs rustup libarchive-dev
 ```
+
+Use a Rust toolchain from 1.94 or later. [Install Rust](https://rustup.rs/)
 
 ## Installation
 
@@ -74,6 +79,34 @@ If the widget is not in the list, restart Plasma:
 ```sh
 plasmashell --replace &
 ```
+
+## Import preset collections
+
+The widget installation includes the Lactea renderer. The preset files are available from the collection publishers.
+
+1. Open the widget popup or the settings page.
+2. Select **Add Presets**.
+3. Select **Download Collection**.
+4. Select a collection.
+
+The widget downloads the archive. It extracts the presets and textures into `$XDG_DATA_HOME/milkdrop-plasma/presets`.
+The default path is `~/.local/share/milkdrop-plasma/presets`.
+The widget selects the collection when the import completes.
+Select **Cancel Import** to stop a download or an import.
+
+To copy a collection from your computer, select **Import Folder** from the same menu.
+Select the folder that contains the presets and their textures.
+Keep each collection's textures in its `textures` folder. Select **Use All Imported Presets** to use all installed collections.
+Select **Use Built-in Presets** to use the presets that come with the widget.
+**Reduce flashing light** uses the presets that come with the widget.
+The popup shows a message if the renderer cannot load a preset or uses a substitute shader.
+
+- Cream of the Crop is a collection of 9,795 presets sorted by visual style. [Cream of the Crop](https://github.com/projectM-visualizer/presets-cream-of-the-crop)
+- Ryan Geiss published a selection of his favorites. [MilkDrop downloads](https://www.geisswerks.com/milkdrop/)
+- The original Winamp pack uses a separate texture pack. [Original pack](https://github.com/projectM-visualizer/presets-milkdrop-original), [texture pack](https://github.com/projectM-visualizer/presets-milkdrop-texture-pack)
+- The MilkDrop 3 package contains single and double presets. Extract its `Milkdrop3` folder. [MilkDrop 3 releases](https://github.com/milkdrop2077/MilkDrop3/releases)
+- M0Rf30's collection includes single and double presets with custom shaders. [M0Rf30's collection](https://github.com/M0Rf30/projectm-presets)
+- projectM also lists the Classic pack, En D, and the community MegaPack. [projectM collections](https://github.com/projectM-visualizer/projectm#presets)
 
 ## Use
 

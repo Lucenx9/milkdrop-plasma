@@ -1,0 +1,170 @@
+#include "renderer.h"
+#include "audiodsp.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QRegularExpression>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <numbers>
+#include <vector>
+
+namespace
+{
+using namespace FrameProtocol;
+constexpr qsizetype MaximumPresetBytes = 32 * 1024 * 1024;
+constexpr int SamplesPerFrame = AudioDsp::SampleRate / Fps;
+
+QString textureFolder(const QString &preset, const QString &collection)
+{
+    const auto collectionPath = QFileInfo(collection).canonicalFilePath();
+    const auto presetPath = QFileInfo(preset).canonicalPath();
+    const QDir root(collectionPath);
+    for (auto directory = QDir(presetPath); !root.relativeFilePath(directory.absolutePath()).startsWith(QStringLiteral(".."));) {
+        const QString path = directory.filePath(QStringLiteral("textures"));
+        if (QFileInfo(path).isDir()) {
+            return path;
+        }
+        if (directory == root || !directory.cdUp()) {
+            break;
+        }
+    }
+    return presetPath;
+}
+
+QByteArray readPreset(const QString &preset)
+{
+    QFile file(preset);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    auto data = file.read(MaximumPresetBytes + 1);
+    return data.size() <= MaximumPresetBytes ? data : QByteArray{};
+}
+
+std::vector<float> syntheticAudio(quint32 frame)
+{
+    std::vector<float> samples(SamplesPerFrame * AudioChannels);
+    for (int i = 0; i < SamplesPerFrame; ++i) {
+        const double t = (double(frame) * SamplesPerFrame + i) / AudioDsp::SampleRate;
+        const double kick = 0.3 * std::exp(-11 * std::fmod(t, 0.4)) * std::sin(164 * std::numbers::pi * t);
+        samples[AudioChannels * i] = kick + 0.07 * std::sin(1740 * std::numbers::pi * t);
+        samples[AudioChannels * i + 1] = kick + 0.08 * std::sin(4740 * std::numbers::pi * t);
+    }
+    return samples;
+}
+}
+
+using namespace FrameProtocol;
+
+Renderer::~Renderer()
+{
+    lactea_set_log_callback(nullptr, nullptr);
+}
+
+bool Renderer::setTextureFolder(const QString &path)
+{
+    if (path == m_textures) {
+        return true;
+    }
+    if (lactea_set_texture_dir(m_engine.get(), path.toUtf8().constData()) != LACTEA_STATUS_OK) {
+        return false;
+    }
+    m_textures = path;
+    return true;
+}
+
+bool Renderer::load(const Request &request)
+{
+    if (request.preset == m_preset) {
+        return true;
+    }
+    const auto data = readPreset(request.preset);
+    if (data.isEmpty() || !setTextureFolder(textureFolder(request.preset, request.collection))) {
+        return false;
+    }
+    const auto *bytes = reinterpret_cast<const uint8_t *>(data.constData());
+    const double now = m_clock.elapsed() / 1000.0;
+    const double blend = m_preset.isEmpty() || now < m_blendUntil ? 0 : request.blend;
+    m_shaderFallback = false;
+    if (lactea_load_preset_ex(m_engine.get(), bytes, data.size(), request.preset.toUtf8().constData(), blend) != LACTEA_STATUS_OK) {
+        return false;
+    }
+    static const QRegularExpression shaderHandle(QStringLiteral("(?mi)^MD3[12]=[1-9]"));
+    m_approximate = m_shaderFallback || shaderHandle.match(QString::fromLatin1(data)).hasMatch();
+    m_blendUntil = m_clock.elapsed() / 1000.0 + blend;
+    m_preset = request.preset;
+    return true;
+}
+
+bool Renderer::pushAudio(const Request &request)
+{
+    if (request.synthetic) {
+        const auto samples = syntheticAudio(m_frame);
+        return lactea_push_pcm_f32(m_engine.get(), samples.data(), SamplesPerFrame, AudioChannels) == LACTEA_STATUS_OK;
+    }
+    if (request.pcm.isEmpty()) {
+        return true;
+    }
+    std::vector<float> samples(request.pcm.size() / sizeof(float));
+    std::memcpy(samples.data(), request.pcm.constData(), request.pcm.size());
+    std::ranges::transform(samples, samples.begin(), [gain = request.gain](float sample) {
+        return std::clamp(float(sample * gain), -1.0f, 1.0f);
+    });
+    return lactea_push_pcm_f32(m_engine.get(), samples.data(), samples.size() / AudioChannels, AudioChannels) == LACTEA_STATUS_OK;
+}
+
+bool Renderer::prepareSize(const QSize &size)
+{
+    if (size == m_size) {
+        return true;
+    }
+    const bool ready = m_engine
+        ? lactea_resize(m_engine.get(), size.width(), size.height()) == LACTEA_STATUS_OK
+        : createEngine(size);
+    if (ready) {
+        m_size = size;
+    }
+    return ready;
+}
+
+bool Renderer::createEngine(const QSize &size)
+{
+    lactea_set_log_callback([](LacteaLogLevel, const char *message, void *target) {
+        if (std::strstr(message, "shader fallback:")) {
+            *static_cast<std::atomic_bool *>(target) = true;
+        }
+    }, &m_shaderFallback);
+    LacteaConfig config;
+    lactea_config_default(&config);
+    config.width = size.width();
+    config.height = size.height();
+    config.fps = Fps;
+    config.sample_rate = AudioDsp::SampleRate;
+    config.compat = LACTEA_COMPAT_AUTO;
+    m_engine.reset(lactea_create(&config));
+    m_clock.start();
+    return bool(m_engine);
+}
+
+Result Renderer::render(const Request &request)
+{
+    if (!prepareSize(request.size)) {
+        return EngineError;
+    }
+    if (!load(request)) {
+        return PresetError;
+    }
+    lactea_set_mouse(m_engine.get(), request.mouse.x(), request.mouse.y(), request.mouseInside, request.mousePressed);
+    pixels.resize(qsizetype(request.size.width()) * request.size.height() * BytesPerPixel);
+    if (!pushAudio(request)
+        || lactea_render_to_buffer(m_engine.get(), m_clock.elapsed() / 1000.0, m_frame,
+                                   reinterpret_cast<uint8_t *>(pixels.data()), pixels.size()) != LACTEA_STATUS_OK) {
+        return EngineError;
+    }
+    ++m_frame;
+    return m_approximate ? ApproximateFrame : Frame;
+}

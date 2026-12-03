@@ -70,17 +70,10 @@ MouseArea {
             color: "black"
         }
 
-        Visualizer {
+        WidgetVisualizer {
             anchors.fill: parent
-            analyzer: root.analyzer
             renderScale: root.cfg.panelQuality
-            presetIndex: root.presetIndex
-            blendSeconds: root.pendingBlend
-            idle: root.quiet
-            reduceFlashing: root.cfg.reduceFlashing
             running: compact.active
-            onPresetNamesChanged: root.setPresetNames(presetNames)
-            Component.onCompleted: root.setPresetNames(presetNames)
         }
     }
 

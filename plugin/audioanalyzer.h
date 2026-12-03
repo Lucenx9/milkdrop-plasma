@@ -2,6 +2,7 @@
 
 #include "audiodsp.h"
 
+#include <QByteArray>
 #include <QElapsedTimer>
 #include <QList>
 #include <QObject>
@@ -52,6 +53,7 @@ public:
     QList<qreal> spectrum() const;
     qreal sensitivity() const { return m_sensitivity; }
     void setSensitivity(qreal sensitivity);
+    QByteArray takePresetAudio();
 
 Q_SIGNALS:
     void activeChanged();

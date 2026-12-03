@@ -13,6 +13,7 @@
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <utility>
 
 using namespace std::chrono_literals;
 
@@ -140,22 +141,45 @@ struct AudioAnalyzer::Capture {
         QString error;
     };
 
+    bool hasRecentAudio() const
+    {
+        return streaming && error.isEmpty() && std::chrono::steady_clock::now() - lastBuffer < BufferTimeout;
+    }
+
+    void copyNewest(void *output, std::size_t size) const
+    {
+        const auto first = (next + ring.size() - size) % ring.size();
+        const auto tail = std::min(size, ring.size() - first);
+        const auto tailBytes = tail * sizeof(AudioDsp::StereoFrame);
+        std::memcpy(output, ring.data() + first, tailBytes);
+        std::memcpy(static_cast<char *>(output) + tailBytes, ring.data(), (size - tail) * sizeof(AudioDsp::StereoFrame));
+    }
+
     Snapshot snapshot(AudioDsp::Samples &samples)
     {
         pw_thread_loop_lock(loop);
-        const bool available = error.isEmpty() && streaming && count != 0
-            && std::chrono::steady_clock::now() - lastBuffer < BufferTimeout;
+        const bool available = count != 0 && hasRecentAudio();
         if (available) {
-            const auto first = (next + ring.size() - count) % ring.size();
-            const auto tail = std::min(count, ring.size() - first);
-            const auto output = samples.end() - count;
-            std::copy_n(ring.begin() + first, tail, output);
-            std::copy_n(ring.begin(), count - tail, output + tail);
+            const auto size = std::min(count, samples.size());
+            copyNewest(samples.data() + samples.size() - size, size);
         }
         const bool linked = available || std::ranges::any_of(links, [](const auto &link) { return link.second.ready; });
         const Snapshot result{linked, available, error};
         pw_thread_loop_unlock(loop);
         return result;
+    }
+
+    QByteArray takePresetAudio()
+    {
+        QByteArray pcm;
+        pw_thread_loop_lock(loop);
+        const auto size = std::exchange(unread, 0);
+        if (size != 0 && hasRecentAudio()) {
+            pcm.resize(size * sizeof(AudioDsp::StereoFrame));
+            copyNewest(pcm.data(), size);
+        }
+        pw_thread_loop_unlock(loop);
+        return pcm;
     }
 
     static void onStateChanged(void *data, pw_stream_state previous, pw_stream_state state, const char *message)
@@ -164,6 +188,7 @@ struct AudioAnalyzer::Capture {
         capture.streaming = state == PW_STREAM_STATE_STREAMING;
         if (!capture.streaming) {
             capture.count = 0;
+            capture.unread = 0;
         }
         if (state == PW_STREAM_STATE_ERROR) {
             capture.error = QStringLiteral("PipeWire capture failed: %1").arg(QString::fromUtf8(message ? message : "no message"));
@@ -255,8 +280,10 @@ struct AudioAnalyzer::Capture {
         const auto now = std::chrono::steady_clock::now();
         if (now - lastBuffer >= BufferTimeout) {
             count = 0;
+            unread = 0;
         }
         count = std::min(count + frames, ring.size());
+        unread = std::min(unread + frames, ring.size());
         lastBuffer = now;
     }
 
@@ -268,9 +295,10 @@ struct AudioAnalyzer::Capture {
     bool running = false;
     bool streaming = false;
     QString error;
-    AudioDsp::Samples ring{};
+    std::array<AudioDsp::StereoFrame, 4096> ring{};
     std::size_t next = 0;
     std::size_t count = 0;
+    std::size_t unread = 0;
     std::chrono::steady_clock::time_point lastBuffer;
 };
 
@@ -285,6 +313,11 @@ AudioAnalyzer::AudioAnalyzer(QObject *parent)
 }
 
 AudioAnalyzer::~AudioAnalyzer() = default;
+
+QByteArray AudioAnalyzer::takePresetAudio()
+{
+    return m_capture ? m_capture->takePresetAudio() : QByteArray{};
+}
 
 void AudioAnalyzer::setActive(bool active)
 {
