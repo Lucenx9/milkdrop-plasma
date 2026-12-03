@@ -18,6 +18,14 @@ AudioDsp::Samples tone(double hz)
     return samples;
 }
 
+bool silenceIsNeutral()
+{
+    const auto silence = AudioDsp::Analyzer{}.analyze({}, 1, 1.0 / 60);
+    const auto neutral = [](double value) { return value == 1; };
+    return std::ranges::all_of(silence.bands, neutral)
+        && std::ranges::all_of(silence.attenuated, neutral) && silence.level == 0;
+}
+
 bool waveformCoversWindow()
 {
     AudioDsp::Samples samples{};
@@ -31,6 +39,21 @@ bool waveformCoversWindow()
         && result.waveformLeft.front() == first
         && result.waveformRight.front() == 0
         && result.waveformRight.back() == -0.25 / 4;
+}
+
+bool levelIncludesEarlyAudio()
+{
+    std::array<AudioDsp::StereoFrame, 1024> buffer{};
+    std::fill_n(buffer.begin(), 256, AudioDsp::StereoFrame{0.5f, -0.5f});
+
+    AudioDsp::LevelMeter meter;
+    for (const auto &frame : buffer) {
+        meter.add(AudioDsp::applyGain(frame[0], 4), AudioDsp::applyGain(frame[1], 4));
+    }
+
+    AudioDsp::Samples window;
+    std::copy(buffer.end() - window.size(), buffer.end(), window.begin());
+    return meter.rms() == 0.5 && AudioDsp::Analyzer{}.analyze(window, 4, 1.0 / 60).level == 0;
 }
 
 // A ring of 4 frames. The frame at byte 28 continues at the start of the ring.
@@ -61,22 +84,20 @@ int main()
         return 1;
     }
 
-    AudioDsp::Analyzer silentAnalyzer;
-    const auto silence = silentAnalyzer.analyze({}, 1, 1.0 / 60);
-    const auto neutral = [](double value) { return value == 1; };
-    if (!std::ranges::all_of(silence.bands, neutral) || !std::ranges::all_of(silence.attenuated, neutral) || silence.level != 0) {
-        std::cerr << "Silence must give neutral bands and zero RMS.\n";
-        return 1;
-    }
-
-    if (!waveformCoversWindow()) {
-        std::cerr << "The RMS level and the waveform must use the full stereo window.\n";
-        return 1;
-    }
-
-    if (!ringWraps()) {
-        std::cerr << "A frame at the end of the ring must continue at the start.\n";
-        return 1;
+    const struct {
+        bool (*run)();
+        const char *failure;
+    } checks[] = {
+        {silenceIsNeutral, "Silence must give neutral bands and zero RMS."},
+        {waveformCoversWindow, "The RMS level and the waveform must use the full stereo window."},
+        {levelIncludesEarlyAudio, "The capture level must include sound before the waveform window."},
+        {ringWraps, "A frame at the end of the ring must continue at the start."},
+    };
+    for (const auto &check : checks) {
+        if (!check.run()) {
+            std::cerr << check.failure << '\n';
+            return 1;
+        }
     }
 
     std::cout << "60 Hz gives high bass, 8 kHz gives high treble, silence gives neutral bands and zero RMS, "

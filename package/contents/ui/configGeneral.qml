@@ -23,6 +23,7 @@ Kirigami.FormLayout {
     Loader {
         Kirigami.FormData.label: i18n("Preset collections:")
         source: "CollectionSettings.qml"
+        visible: status === Loader.Ready
     }
 
     QQC2.SpinBox {

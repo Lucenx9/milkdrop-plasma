@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import QtQuick.Templates as QQCT
 import org.kde.kirigami as Kirigami
 import "../qml/io/github/lucenx9/milkdrop/audio" as Native
 
@@ -86,16 +87,26 @@ FocusScope {
             break
         case Qt.Key_Down:
         case Qt.Key_Up: {
+            if (!search.activeFocus)
+                return
             const step = event.key === Qt.Key_Down ? 1 : -1
             listing.currentIndex = Math.max(0, Math.min(listing.count - 1, listing.currentIndex + step))
             listing.positionViewAtIndex(listing.currentIndex, ListView.Contain)
             break
         }
         case Qt.Key_Return:
-        case Qt.Key_Enter:
-            if (!browserModel.busy)
-                activate(browserModel.keyAt(listing.currentIndex))
+        case Qt.Key_Enter: {
+            if (search.activeFocus) {
+                if (!browserModel.busy)
+                    activate(browserModel.keyAt(listing.currentIndex))
+                break
+            }
+            const button = picker.Window.activeFocusItem
+            if (!(button instanceof QQCT.AbstractButton))
+                return
+            button.click()
             break
+        }
         case Qt.Key_D:
             if (!(event.modifiers & Qt.ControlModifier))
                 return
@@ -281,6 +292,7 @@ FocusScope {
                         QQC2.CheckBox {
                             visible: row.packChoice
                             checked: picker.selectedPacks.includes(row.presetTitle)
+                            focusPolicy: Qt.TabFocus
                             Accessible.name: i18n("Select %1 for rotation", row.presetTitle)
                             onClicked: picker.togglePack(row.presetTitle)
                         }

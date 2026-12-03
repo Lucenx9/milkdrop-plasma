@@ -55,7 +55,8 @@ Item {
             return root.presetInstaller.notice
         if (vis.notice !== "")
             return vis.notice
-        if (root.cfg.presetFolder && !root.useFavorites && !root.useImported && !root.cfg.reduceFlashing)
+        if (root.catalogNotice !== "" && root.cfg.presetFolder && !root.useFavorites
+                && !root.useImported && !root.cfg.reduceFlashing)
             return root.catalogNotice
         if (!vis.supported)
             return i18n("The visuals need a GPU renderer. The Qt Quick software renderer cannot show them.")

@@ -11,10 +11,14 @@ ColumnLayout {
     readonly property var cfg: Plasmoid.configuration
     readonly property var controller: presetSetup.controller
     readonly property var activePacks: presetSetup.configuredPacks
+    readonly property bool usesBuiltInFallback: cfg.reduceFlashing && (cfg.playFavorites
+        ? !Array.from(cfg.favoritePresets).some(key => key.startsWith("builtin:")) : cfg.presetFolder !== "")
     property var selectedPacks: activePacks
     property bool selectionFailed: false
 
     function rotationLabel() {
+        if (usesBuiltInFallback)
+            return i18n("Built-in Presets")
         if (cfg.playFavorites)
             return i18n("Favorites")
         if (activePacks.length > 0)
@@ -91,7 +95,7 @@ ColumnLayout {
     }
 
     QQC2.Label {
-        visible: section.cfg.reduceFlashing && section.cfg.presetFolder !== ""
+        visible: section.usesBuiltInFallback
         Layout.fillWidth: true
         text: i18n("Reduced flashing light uses built-in presets.")
         wrapMode: Text.Wrap

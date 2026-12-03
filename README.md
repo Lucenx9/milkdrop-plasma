@@ -84,6 +84,7 @@ plasmashell --replace &
 
 The complete widget checks GitHub Releases once a day while Plasma runs.
 Automatic updates are on by default on Debian 13 for x86-64.
+If the network or GitHub server reports an error, the widget can try again after one hour.
 When GitHub has a newer stable release, the widget downloads and checks the compatible package.
 Plasma uses the new version after a normal restart. The widget keeps your settings and preset collections.
 

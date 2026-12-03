@@ -48,12 +48,12 @@ PlasmoidItem {
     property real pendingBlend: cfg.blendSeconds
     property bool fullscreen: false
     readonly property string screenName: Screen.name // the screen that shows the widget, for the full screen
+    property bool hasSound: false
     property bool silent: false
     property bool quiet: false // no sound for 2 s: the engine shows the synthetic audio
     readonly property bool canAdvance: !browsingPresets && (!silent || expanded || fullscreen)
 
     property var history: []
-    property double lastSound: Date.now()
     property real cutThreshold: 5.0
     property double lastUpdate: 0
 
@@ -170,16 +170,19 @@ PlasmoidItem {
             const folder = savedScope?.folder ?? entry.folder.toString()
             const packs = savedScope?.packs ?? []
             const currentPacks = Array.from(cfg.rotationPacks)
-            const sameCollection = !useFavorites && !catalog?.scanning && cfg.presetFolder === folder
+            const sameCollection = !useFavorites && !!catalog && cfg.presetFolder === folder
                 && currentPacks.length === packs.length && currentPacks.every((name, i) => name === packs[i])
-            const index = sameCollection ? (catalog?.indexOfFile(entry.file) ?? -1) : -1
+            const index = sameCollection && !catalog.scanning ? catalog.indexOfFile(entry.file) : -1
             if (index >= 0)
                 return show(index, blend, false)
             importedBlend = blend
             pendingImport = { file: entry.file, title: entry.title, folder: folder, blend: blend }
             cfg.lastImportedPreset = key
             setRotationScope(folder, packs)
-            selectCatalogPreset()
+            if (sameCollection)
+                catalog.selectFolder(catalog.scope.folder, catalog.scope.packs)
+            else
+                selectCatalogPreset()
         } else {
             playRotation("", [])
             return show(entry.builtInIndex, blend, false)
@@ -360,13 +363,13 @@ PlasmoidItem {
         function onUpdated() {
             const a = root.analyzer
             const now = Date.now()
-            const dt = root.lastUpdate > 0 ? Math.min((now - root.lastUpdate) / 1000, 0.25) : 0
+            const dt = root.lastUpdate > 0 ? Math.max(0, Math.min((now - root.lastUpdate) / 1000, 0.25)) : 0
             root.lastUpdate = now
-            if (a.level > 0.004) {
-                root.lastSound = now
+            root.hasSound = a.level > 0.004
+            if (root.hasSound) {
+                root.quiet = false
                 root.silent = false
             }
-            root.quiet = now - root.lastSound > 2000
             root.hardCutCheck(a.bass + a.mid + a.treb, dt)
         }
     }
@@ -386,15 +389,15 @@ PlasmoidItem {
     }
 
     Timer {
-        // Check for silence even if the analyzer stops sending updates.
-        interval: 1000
-        repeat: true
-        running: root.analyzer !== null && !root.silent
-        onTriggered: {
-            const elapsed = Date.now() - root.lastSound
-            root.quiet = elapsed > 2000
-            root.silent = elapsed > 10000
-        }
+        interval: 2000
+        running: root.analyzer !== null && !root.hasSound && !root.quiet
+        onTriggered: root.quiet = true
+    }
+
+    Timer {
+        interval: 10000
+        running: root.analyzer !== null && !root.hasSound && !root.silent
+        onTriggered: root.silent = true
     }
 
     Timer {

@@ -93,7 +93,7 @@ bool Renderer::load(const Request &request)
     if (lactea_load_preset_ex(m_engine.get(), bytes, data.size(), request.preset.toUtf8().constData(), blend) != LACTEA_STATUS_OK) {
         return false;
     }
-    static const QRegularExpression shaderHandle(QStringLiteral("(?mi)^MD3[12]=[1-9]"));
+    static const QRegularExpression shaderHandle(QStringLiteral("(?mi)^MD3[12]=\\h*\\+?0*[1-9]"));
     m_approximate = m_shaderFallback || shaderHandle.match(QString::fromLatin1(data)).hasMatch();
     m_blendUntil = m_clock.elapsed() / 1000.0 + blend;
     m_preset = request.preset;

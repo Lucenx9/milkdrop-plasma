@@ -34,6 +34,7 @@ private:
     void scheduleCheck(std::chrono::milliseconds delay);
     void check();
     void fetchRelease();
+    bool finishReply(QNetworkReply *reply);
     void readRelease(QNetworkReply *reply, const QByteArray &json);
     void download(const WidgetUpdate::ReleaseAsset &asset);
     void prepareDownload(QNetworkReply *reply, QTemporaryFile &file, const WidgetUpdate::ReleaseAsset &asset);

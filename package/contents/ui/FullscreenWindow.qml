@@ -48,16 +48,16 @@ Window {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Kirigami.Units.gridUnit * 2 }
     }
 
-    MouseArea {
-        id: pointer
-        anchors.fill: parent
-        hoverEnabled: true
+    HoverHandler {
         cursorShape: cursorTimer.running ? Qt.ArrowCursor : Qt.BlankCursor
-        onPositionChanged: cursorTimer.restart()
-        onDoubleClicked: root.fullscreen = false
-
-        Timer { id: cursorTimer; interval: 2000; running: true }
+        onPointChanged: cursorTimer.restart()
     }
+
+    TapHandler {
+        onDoubleTapped: root.fullscreen = false
+    }
+
+    Timer { id: cursorTimer; interval: 2000; running: true }
 
     Item {
         focus: true
