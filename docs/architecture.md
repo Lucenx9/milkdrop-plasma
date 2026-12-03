@@ -46,9 +46,12 @@ Therefore, an environment variable is not necessary for Plasma to find the modul
 | `bass`, `mid`, `treb` | real, read only | The band energy divided by the long-term average. Refer to `milkdrop-notes.md`. Music gives approximately 1.0. A beat gives more than 1.3. Silence gives 1.0. |
 | `bassAtt`, `midAtt`, `trebAtt` | real, read only | The same values, with more smoothing |
 | `level` | real, read only | The RMS level, from 0 to 1 |
-| `waveformLeft`, `waveformRight` | `QList<qreal>`, read only | 128 samples for each channel, from −1 to 1 |
+| `waveformLeft`, `waveformRight` | `QList<qreal>`, read only | 144 points per channel, from −1 to 1. Each point gives the average of four filtered samples. |
 | `spectrum` | `QList<qreal>`, read only | 64 bins on a logarithmic scale, from 0 to 1 |
 | `sensitivity` | real, read/write | The input gain. The default is 1.0. |
+
+The waveform covers all 576 input samples (12 ms at 48 kHz).
+The waveform filter uses 25% of the current sample and 75% of the previous filter output.
 
 The signal `updated()` occurs one time for each analysis step, at approximately 60 Hz.
 When no samples come, the step occurs 4 times each second.
@@ -134,8 +137,10 @@ The names are the same as in MilkDrop, where possible.
   obSize: 0.0, obR: 0, obG: 0, obB: 0, obA: 0,   // outer border
   ibSize: 0.0, ibR: 0, ibG: 0, ibB: 0, ibA: 0,   // inner border, inside the outer border
   // wave
-  waveMode: 0,           // 0 circle, 1 spiral scope, 2 XY scope (left against right),
-                         // 3 horizontal line, 4 spectrum bars, 5 radial spectrum
+  waveMode: 0,           // 0 circle, 1 spiral scope, 2 XY scope, 3 XY scope with treble control,
+                         // 4 horizontal line, 5 explosive hash, 6 angled line, 7 two channel lines,
+                         // 8 spectrum bars, 9 radial spectrum
+  waveDots: 0,           // 0 draws lines. 1 draws one dot at each point.
   waveR: 1, waveG: 1, waveB: 1, waveA: 0.8,
   waveScale: 1.0, waveThick: 2.0, waveX: 0.5, waveY: 0.5, waveMystery: 0.0,  // mystery −1..1 changes the shape
   waveAdditive: 0, waveModAlphaByVolume: 0,

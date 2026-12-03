@@ -46,6 +46,7 @@ public:
     qreal midAtt() const { return m_result.attenuated[1]; }
     qreal trebAtt() const { return m_result.attenuated[2]; }
     qreal level() const { return m_result.level; }
+    // Each point is the average of four filtered samples from one channel.
     QList<qreal> waveformLeft() const;
     QList<qreal> waveformRight() const;
     QList<qreal> spectrum() const;
