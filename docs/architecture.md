@@ -246,7 +246,7 @@ The native QML module checks GitHub for a stable release on Debian 13 for x86-64
 One process-wide timer checks the saved time before each request. The timer includes time in suspend.
 A file lock prevents concurrent checks across Plasma processes.
 The updater writes the time of each attempt to `milkdrop-plasma/updates.ini` in the user configuration directory.
-The **Automatic updates** action in the widget menu changes the setting for all instances. The default is on.
+The widget menu and the settings page use the same **Automatic updates** setting for all instances. The default is on.
 
 The updater checks the release asset size, SHA-256 digest, package ID, version, and required files.
 It extracts files into `.milkdrop-update` next to the installed package under the user data directory.

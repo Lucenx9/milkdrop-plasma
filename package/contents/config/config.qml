@@ -6,4 +6,10 @@ ConfigModel {
         icon: "view-media-visualization"
         source: "configGeneral.qml"
     }
+
+    ConfigCategory {
+        name: i18n("Updates")
+        icon: "system-software-update"
+        source: "configUpdates.qml"
+    }
 }
