@@ -38,12 +38,11 @@ This document uses ASD-STE100 Simplified Technical English.
 ## Install on x86-64 with Plasma 6
 
 The same installer supports Debian 13, Fedora KDE 44, Kubuntu 26.04 LTS and current Arch Linux on x86-64.
-The file name identifies Debian 13 as the build system.
 The package includes the audio plugin, shaders and preset renderer for KDE Plasma 6.
 You can install it from the panel without Git, a compiler or administrator access.
 The widget uses PipeWire for audio and a GPU driver for the visuals. Imported presets require Vulkan.
 
-1. [Download the Milkdrop Plasma widget (.plasmoid).](https://github.com/Lucenx9/milkdrop-plasma/releases/latest/download/milkdrop-plasma-debian-13-x86_64.plasmoid)
+1. [Download the Milkdrop Plasma widget (.plasmoid).](https://github.com/Lucenx9/milkdrop-plasma/releases/latest/download/milkdrop-plasma-x86_64.plasmoid)
 2. Open **Add Widgets** from the panel menu.
 3. Select **Get New…**.
 4. Select **Install Widget From Local File…**.
@@ -53,7 +52,7 @@ The widget uses PipeWire for audio and a GPU driver for the visuals. Imported pr
 To install from a terminal, run this command in the download directory.
 
 ```sh
-kpackagetool6 --type Plasma/Applet --install ./milkdrop-plasma-debian-13-x86_64.plasmoid
+kpackagetool6 --type Plasma/Applet --install ./milkdrop-plasma-x86_64.plasmoid
 ```
 
 The widget uses the `.tar.gz` file from the same release for automatic updates.
@@ -122,7 +121,7 @@ This includes installations from source. Turn off automatic updates to keep a lo
 If you installed version 0.1.0 outside Debian, upgrade once from the download directory to enable automatic updates.
 
 ```sh
-kpackagetool6 --type Plasma/Applet --upgrade ./milkdrop-plasma-debian-13-x86_64.plasmoid
+kpackagetool6 --type Plasma/Applet --upgrade ./milkdrop-plasma-x86_64.plasmoid
 ```
 
 Plasma loads the upgraded widget at the next login.

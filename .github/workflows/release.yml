@@ -18,7 +18,9 @@ on:
 permissions: {}
 
 env:
-  PACKAGE_NAME: milkdrop-plasma-debian-13-x86_64
+  INSTALLER: milkdrop-plasma-x86_64.plasmoid
+  # Installed widgets look for this exact archive name.
+  UPDATE_ARCHIVE: milkdrop-plasma-debian-13-x86_64.tar.gz
 
 defaults:
   run:
@@ -132,10 +134,10 @@ jobs:
           install_root="$PWD/stage/usr/share/plasma/plasmoids"
           widget=io.github.lucenx9.milkdrop
           mkdir -p dist
-          tar -C "$install_root" -czf "$PWD/dist/$PACKAGE_NAME.tar.gz" "$widget"
-          build/tests/widget_update_test "dist/$PACKAGE_NAME.tar.gz" "$install_root/$widget"
+          tar -C "$install_root" -czf "$PWD/dist/$UPDATE_ARCHIVE" "$widget"
+          build/tests/widget_update_test "dist/$UPDATE_ARCHIVE" "$install_root/$widget"
 
-          installer="$PWD/dist/$PACKAGE_NAME.plasmoid"
+          installer="$PWD/dist/$INSTALLER"
           cmake -E chdir "$install_root/$widget" cmake -E tar cf "$installer" --format=zip -- metadata.json contents
           export XDG_DATA_HOME="$RUNNER_TEMP/install-test"
           kpackagetool6 --type Plasma/Applet --install "$installer"
@@ -210,10 +212,10 @@ jobs:
           export XDG_CONFIG_HOME="$RUNNER_TEMP/widget-config"
           XDG_RUNTIME_DIR=$(mktemp -d)
           export XDG_RUNTIME_DIR
-          kpackagetool6 --type Plasma/Applet --install "$PWD/dist/$PACKAGE_NAME.plasmoid"
+          kpackagetool6 --type Plasma/Applet --install "$PWD/dist/$INSTALLER"
           chmod +x tests/release_package_test tests/widget_update_test
           tests/release_package_test
-          tests/widget_update_test "dist/$PACKAGE_NAME.tar.gz" "$XDG_DATA_HOME/plasma/plasmoids/io.github.lucenx9.milkdrop"
+          tests/widget_update_test "dist/$UPDATE_ARCHIVE" "$XDG_DATA_HOME/plasma/plasmoids/io.github.lucenx9.milkdrop"
 
   publish:
     name: Publish release
@@ -237,13 +239,12 @@ jobs:
           RELEASE_COMMIT: ${{ needs.build.outputs.commit }}
         run: |
           set -euo pipefail
-          for extension in tar.gz plasmoid; do
-            test -s "dist/$PACKAGE_NAME.$extension"
-          done
+          test -s "dist/$INSTALLER"
+          test -s "dist/$UPDATE_ARCHIVE"
 
           has_packages() {
-            jq -e --arg base "$PACKAGE_NAME" \
-              '([($base + ".tar.gz"), ($base + ".plasmoid")] - [.assets[].name]) == []' >/dev/null
+            jq -e --arg installer "$INSTALLER" --arg archive "$UPDATE_ARCHIVE" \
+              '([$archive, $installer] - [.assets[].name]) == []' >/dev/null
           }
 
           commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)
@@ -279,7 +280,7 @@ jobs:
               --generate-notes
           fi
 
-          gh release upload "$RELEASE_TAG" "dist/$PACKAGE_NAME.tar.gz" "dist/$PACKAGE_NAME.plasmoid" \
+          gh release upload "$RELEASE_TAG" "dist/$UPDATE_ARCHIVE" "dist/$INSTALLER" \
             -R "$GITHUB_REPOSITORY" \
             --clobber
 
