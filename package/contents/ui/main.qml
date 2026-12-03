@@ -11,7 +11,7 @@ PlasmoidItem {
     readonly property var analyzer: audioLoader.item // null: the engine uses synthetic audio
 
     property var presetNames: []
-    property int presetIndex: cfg.lastPreset
+    property int presetIndex: Math.max(0, cfg.lastPreset)
     readonly property string presetName: presetNames[presetIndex] ?? ""
     // The blend time for the next preset change. The engine reads it when presetIndex changes.
     property real pendingBlend: cfg.blendSeconds
@@ -124,7 +124,10 @@ PlasmoidItem {
         return true
     }
 
-    onFullscreenChanged: if (root.fullscreen) root.expanded = false
+    onFullscreenChanged: {
+        if (root.fullscreen && root.expanded && root.fullRepresentationItem?.parent !== root)
+            root.expanded = false
+    }
 
     Loader {
         id: audioLoader

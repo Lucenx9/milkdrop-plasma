@@ -21,17 +21,18 @@ Item {
     property real blendSeconds: 2.7
     property bool reduceFlashing: false
     readonly property var presetNames: player.bank.map((p, i) => p.name || ("Preset " + (i + 1)))
-    readonly property string presetName: presetNames[player.wrap(presetIndex)] || ""
+    readonly property string presetName: player.current
+        ? presetNames[player.bank.indexOf(player.current.preset)] : ""
 
-    function next(hardCut) { player.select(presetIndex + 1, hardCut) }
-    function previous(hardCut) { player.select(presetIndex - 1, hardCut) }
+    function next(hardCut) { player.request(presetIndex + 1, hardCut) }
+    function previous(hardCut) { player.request(presetIndex - 1, hardCut) }
     function random(hardCut) {
         const count = player.bank.length
-        player.select(presetIndex + (count > 1 ? 1 + Math.floor(Math.random() * (count - 1)) : 0), hardCut)
+        player.request(presetIndex + (count > 1 ? 1 + Math.floor(Math.random() * (count - 1)) : 0), hardCut)
     }
     onPresetIndexChanged: {
         if (player.ready)
-            player.select(presetIndex, player.cut)
+            player.select(player.cut)
     }
     onAnalyzerChanged: player.readAudio()
     onIdleChanged: player.readAudio()
@@ -39,7 +40,7 @@ Item {
         if (active)
             player.readAudio()
         else if (player.outgoing)
-            player.select(presetIndex, true)
+            player.select(true)
     }
 
     QtObject {
@@ -81,16 +82,20 @@ Item {
             return ((index % bank.length) + bank.length) % bank.length
         }
 
-        function select(index, hardCut) {
+        function request(index, hardCut) {
             const target = wrap(index)
-            if (root.presetIndex !== target) {
-                cut = !!hardCut
-                root.presetIndex = target
-                cut = false
+            if (root.presetIndex === target) {
+                if (ready)
+                    select(hardCut)
                 return
             }
-            if (!ready)
-                return
+            cut = !!hardCut
+            root.presetIndex = target
+            cut = false
+        }
+
+        function select(hardCut) {
+            const target = wrap(root.presetIndex)
             // A stopped view shows no blend. It changes immediately to the latest preset.
             const duration = hardCut || !root.active ? 0 : Runtime.bounded(root.blendSeconds, 0, 3600, 0)
             const sameTarget = current && current.preset === bank[target]
@@ -166,7 +171,7 @@ Item {
 
     Component.onCompleted: {
         player.ready = true
-        player.select(presetIndex, true)
+        player.select(true)
         player.readAudio()
     }
 

@@ -114,6 +114,7 @@ Modes and switches change one time, at the middle of the blend. `waveAdditive` c
 If a new soft change occurs during a blend, the engine keeps only the latest request.
 It starts that request when the current blend is complete.
 A hard cut occurs immediately and removes the queued request.
+A view shows the preset name when its transition starts.
 A stopped `Visualizer` (`running` is false or the item is not visible) does not blend.
 It changes to the latest preset immediately. Therefore, it does not show an old preset when it starts again.
 
