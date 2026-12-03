@@ -7,7 +7,12 @@
 Milkdrop Plasma is a widget for the KDE Plasma 6 panel.
 It shows visuals in the style of MilkDrop. The visuals move with the music that your computer plays.
 
-![The visualizer in full screen](assets/fullscreen.jpg)
+<picture>
+  <source media="(prefers-reduced-motion: no-preference)" srcset="assets/visualizer.webp">
+  <img src="assets/fullscreen.jpg" alt="Milkdrop Plasma shows a preset in full screen.">
+</picture>
+
+[Watch the change from Glass undertow to Amber cathedral (10 seconds, MP4).](assets/visualizer.mp4)
 
 The widget uses dedicated shaders for its 21 original presets.
 The included Lactea renderer can also show imported `.milk` and `.milk2` presets.
