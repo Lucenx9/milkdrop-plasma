@@ -18,6 +18,7 @@ PlasmoidItem {
     property bool fullscreen: false
     readonly property string screenName: Screen.name // the screen that shows the widget, for the full screen
     property bool silent: false
+    property bool quiet: false // no sound for 2 s: the engine shows the synthetic audio
 
     property var history: []
     property double lastSound: Date.now()
@@ -152,6 +153,7 @@ PlasmoidItem {
                 root.lastSound = now
                 root.silent = false
             }
+            root.quiet = now - root.lastSound > 2000
             root.hardCutCheck(a.bass + a.mid + a.treb, dt)
         }
     }

@@ -78,6 +78,7 @@ The visualizer fills its parent item.
 Visualizer {
     analyzer: audio            // AudioAnalyzer, or null for internal synthetic audio
     running: true              // false stops all frame updates and the feedback texture
+    idle: false                // true: use the synthetic audio, also when there is an analyzer
     renderScale: 1.0           // multiplier for the internal resolution (panel quality)
     presetIndex: 0             // read/write
     blendSeconds: 2.7          // the blend time when the preset changes
@@ -178,6 +179,8 @@ During a blend, the two presets use separate objects.
   Its length is 1, 2 or 3 times the panel thickness. The default is 2.
   It stops when the popup or the full screen is open.
   It also stops after 10 s of silence and shows a dim still frame.
+- **No sound**: after 2 s with no sound, `main.qml` sets `quiet`. All views then use the synthetic audio.
+  Therefore, the frame does not become black. When the sound starts again, the views use the analyzer immediately.
 - **Popup**: the `Visualizer` fills the popup. The controls show when the pointer is on the popup.
 - **Keys**: Space next, Backspace previous, H hard cut, R random, L lock, F full screen, Esc close the full screen.
 - **Settings**: time between presets (16 s plus a random 0–10 s, as in MilkDrop), blend time (2.7 s),
