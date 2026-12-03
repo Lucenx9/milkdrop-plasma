@@ -72,6 +72,7 @@ private:
     QTimer m_retry;
     QElapsedTimer m_requestClock;
     FrameProtocol::SharedFrame m_sharedFrame{FrameProtocol::SharedFrame::createFile()};
+    bool m_awaitingSharedResponse = false;
     QImage m_frame;
     QImage m_backFrame;
     bool m_frameDirty = false;

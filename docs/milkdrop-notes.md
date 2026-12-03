@@ -10,10 +10,13 @@ This document uses ASD-STE100 Simplified Technical English.
 
 - **Input**: 576 samples for each frame, from the left channel.
   An FFT with no normalization makes 512 bins from 0 to fs/2.
+  MilkDrop equalizes each bin `i` with `-0.02 * ln((512 - i) / 512)` for samples from −128 to 127.
+  This widget uses samples from −1 to 1, so it scales the weights by 128 and keeps the 0.001 gate.
 - **Bands**: the three bands are equal parts of the lower half of the spectrum.
   The bins are [0, 85), [85, 170) and [170, 256).
   At 44.1 kHz, this is approximately 0–3.7 kHz, 3.7–7.3 kHz and 7.3–11 kHz.
-  `imm[i]` is the sum of the magnitudes in the band.
+  At 48 kHz, this is approximately 0–4.0 kHz, 4.0–8.0 kHz and 8.0–12 kHz.
+  `imm[i]` is the sum of the equalized magnitudes in the band.
 - **Smoothing**: MilkDrop adjusts each rate to the frame rate with `AdjustRateToFPS(r, 30, fps) = r^(30/fps)`.
   - `avg = avg*r + imm*(1-r)`. The rate `r` is 0.2 when the level increases and 0.5 when it decreases.
     Therefore, the attack is fast and the release is slower.

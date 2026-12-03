@@ -55,10 +55,12 @@ Therefore, an environment variable is not necessary for Plasma to find the modul
 The waveform covers all 576 input samples (12 ms at 48 kHz).
 The waveform filter uses 25% of the current sample and 75% of the previous filter output.
 
-The signal `updated()` occurs one time for each analysis step, at approximately 60 Hz.
-When no samples come, or after 2.5 s of digital silence, the analyzer skips DSP work and sends neutral values 4 times each second with a coarse timer.
-The first non-zero buffer wakes analysis immediately.
-It keeps the band averages until samples arrive again.
+The analyzer checks the audio at approximately 60 Hz. It sends `updated()` when the result changes.
+Each step keeps the highest energy in each band and uses the newest window for the waveform and spectrum.
+If samples stop or the level stays at or below 0.004 for 2.5 s, the analyzer skips DSP work.
+It sets neutral values and checks the capture four times each second.
+A buffer with an RMS level above 0.004 wakes the analyzer.
+When analysis starts again, the analyzer adjusts the band averages for the time spent in silence.
 QML reads the values when this signal occurs. Read the lists one time for each signal.
 `Visualizer.qml` uses `pragma ValueTypeBehavior: Copy`. Without it, each list item read calls the getter again.
 
@@ -116,7 +118,9 @@ A blend between two presets is different for each pixel, as in MilkDrop.
 The warp pass calculates the coordinates of the two presets and mixes them.
 The mix is `clamp(a*progress + c)`, from a random pattern: a linear wipe, noise or a radial wipe.
 Continuous wave and comp parameters change linearly with `progress`.
-Modes and switches change one time, at the middle of the blend. `waveAdditive` changes linearly.
+When wave modes change, the wave layer interpolates the points of compatible paths.
+For incompatible paths, it fades out the old wave and fades in the new wave.
+The other switches change at the middle of the blend. `waveAdditive` changes linearly.
 
 If a new soft change occurs during a blend, the engine keeps only the latest request.
 It starts that request when the current blend is complete.

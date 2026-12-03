@@ -1,22 +1,15 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 
-Shape {
+Item {
     id: wave
-    required property var state
-    property int mode: 0
-    property real waveAlpha: 0.8
-    property var paths: []
-    readonly property bool dotted: Math.round(state.waveDots) === 1
+    required property bool running
     readonly property real shortSide: Math.min(width, height)
-    readonly property real pen: Math.max(0.9, shortSide / 450 * state.waveThick)
-    readonly property real stroke: mode === 8 ? Math.max(pen, 0.008 * width)
-                                 : mode === 9 ? Math.max(pen, 0.005 * shortSide) : dotted ? 1.8 * pen : pen // no dots for the spectrum
-    readonly property color ink: Qt.rgba(state.waveR, state.waveG, state.waveB, waveAlpha)
-    readonly property color aura: Qt.rgba(state.waveR, state.waveG, state.waveB, waveAlpha * 0.16)
-    preferredRendererType: Shape.CurveRenderer
+    onRunningChanged: if (!running) second.active = false
 
     function opacityFor(s, audio) {
+        const mode = Math.round(s.waveMode)
         let alpha = s.waveA
         // MilkDrop sets the scope alpha for texture widths of 256, 512, 1024 and 2048 pixels.
         const size = Math.max(0, Math.min(3, Math.round(Math.log2(Math.max(1, width) / 256))))
@@ -35,7 +28,7 @@ Shape {
         return Math.max(0, Math.min(1, alpha))
     }
 
-    function polarScope(s, audio, time) {
+    function polarScope(s, audio, time, mode) {
         const points = []
         const left = audio.waveformLeft, right = audio.waveformRight
         const cx = width * s.waveX, cy = height * s.waveY
@@ -57,12 +50,12 @@ Shape {
             points.push(Qt.point(cx + shortSide / 2 * radius * Math.cos(angle),
                                  cy + shortSide / 2 * radius * Math.sin(angle)))
         }
-        if (mode === 0 && !dotted)
+        if (mode === 0 && !Math.round(s.waveDots))
             points.push(points[0])
         return [points]
     }
 
-    function stereoScope(s, audio, time) {
+    function stereoScope(s, audio, time, mode) {
         const points = []
         const left = audio.waveformLeft, right = audio.waveformRight
         const cx = width * s.waveX, cy = height * s.waveY
@@ -120,7 +113,7 @@ Shape {
         return [Math.min(a, b), Math.max(a, b)]
     }
 
-    function angledLines(s, audio) {
+    function angledLines(s, audio, mode) {
         const angle = 1.57 * s.waveMystery
         const dx = Math.cos(angle), dy = Math.sin(angle)
         const shift = 2 * s.waveX - 1
@@ -148,7 +141,7 @@ Shape {
         return paths
     }
 
-    function spectrumBars(s, spectrum) {
+    function spectrumBars(s, spectrum, mode) {
         const lines = []
         const count = Math.max(12, Math.min(64, Math.round(width / 3)))
         const cx = width * s.waveX, cy = height * s.waveY
@@ -183,42 +176,117 @@ Shape {
         return result
     }
 
-    function draw(s, audio, time) {
-        mode = Math.round(s.waveMode)
-        waveAlpha = opacityFor(s, audio)
-        if (waveAlpha <= 0) {
-            if (paths.length)
-                paths = []
-            return
-        }
-        let lines
+    function geometry(s, audio, time) {
+        const mode = Math.round(s.waveMode)
         if (mode >= 8)
-            lines = spectrumBars(s, audio.spectrum)
-        else if (mode >= 6)
-            lines = angledLines(s, audio)
-        else if (mode === 4)
-            lines = scriptLine(s, audio)
-        else if (mode < 2)
-            lines = polarScope(s, audio, time)
-        else
-            lines = stereoScope(s, audio, time)
-        paths = dotted && mode < 8 ? dots(lines) : lines
+            return spectrumBars(s, audio.spectrum, mode)
+        if (mode >= 6)
+            return angledLines(s, audio, mode)
+        if (mode === 4)
+            return scriptLine(s, audio)
+        if (mode < 2)
+            return polarScope(s, audio, time, mode)
+        return stereoScope(s, audio, time, mode)
     }
 
-    ShapePath {
-        fillColor: "transparent"
-        strokeColor: wave.aura
-        strokeWidth: wave.pen * 3.8
-        capStyle: ShapePath.RoundCap
-        joinStyle: ShapePath.RoundJoin
-        PathMultiline { paths: wave.mode < 8 ? wave.paths : [] }
+    function mixPoint(a, b, fraction) {
+        return Qt.point(a.x + (b.x - a.x) * fraction, a.y + (b.y - a.y) * fraction)
     }
-    ShapePath {
-        fillColor: "transparent"
-        strokeColor: wave.ink
-        strokeWidth: wave.stroke
-        joinStyle: ShapePath.RoundJoin
-        capStyle: ShapePath.RoundCap
-        PathMultiline { paths: wave.paths }
+
+    function pointAt(path, i, count) {
+        if (path.length === count)
+            return path[i]
+        // Keep each original vertex. Add points on the straight segments between vertices.
+        const segments = path.length - 1
+        const j = Math.min(Math.floor(i * segments / (count - 1)), segments - 1)
+        const start = Math.round(j * (count - 1) / segments)
+        const end = Math.round((j + 1) * (count - 1) / segments)
+        return mixPoint(path[j], path[j + 1], (i - start) / (end - start))
+    }
+
+    function mixLine(from, to, fraction) {
+        const points = []
+        const count = Math.max(from.length, to.length)
+        for (let i = 0; i < count; ++i)
+            points.push(mixPoint(pointAt(from, i, count), pointAt(to, i, count), fraction))
+        return [points]
+    }
+
+    function sameGeometry(a, b) {
+        const mode = Math.round(a.waveMode)
+        return mode === Math.round(b.waveMode) && (mode >= 8 || Math.round(a.waveDots) === Math.round(b.waveDots))
+    }
+
+    function drawBlend(target, previous, mixed, fraction, audio, time) {
+        const from = geometry(previous, audio, time), to = geometry(target, audio, time)
+        const oldAlpha = opacityFor(previous, audio), newAlpha = opacityFor(target, audio)
+        const dotsMatch = Math.round(previous.waveDots) === Math.round(target.waveDots)
+            && (!Math.round(target.waveDots) || from[0].length === to[0].length)
+        if (dotsMatch && from.length === 1 && to.length === 1) {
+            second.active = false
+            first.paint(mixed, mixLine(from[0], to[0], fraction), oldAlpha + (newAlpha - oldAlpha) * fraction)
+            return
+        }
+        second.active = true
+        first.paint(previous, from, oldAlpha * (1 - fraction))
+        second.item.paint(target, to, newAlpha * fraction)
+    }
+
+    function draw(target, previous, mixed, fraction, audio, time) {
+        if (previous && fraction > 0 && fraction < 1 && !sameGeometry(previous, target)) {
+            drawBlend(target, previous, mixed, fraction, audio, time)
+            return
+        }
+        second.active = false
+        const s = previous && fraction <= 0 ? previous : mixed
+        const alpha = opacityFor(s, audio)
+        first.paint(s, alpha > 0 ? geometry(s, audio, time) : [], alpha)
+    }
+
+    component Trace: Shape {
+        id: trace
+        property var paths: []
+        property bool spectrum: false
+        property real pen: 1
+        property real stroke: 1
+        property color ink: "transparent"
+        preferredRendererType: Shape.CurveRenderer
+
+        function paint(s, lines, alpha) {
+            const mode = Math.round(s.waveMode)
+            spectrum = mode >= 8
+            const dotted = !spectrum && Math.round(s.waveDots) === 1
+            pen = Math.max(0.9, wave.shortSide / 450 * s.waveThick)
+            stroke = mode === 8 ? Math.max(pen, 0.008 * width)
+                : mode === 9 ? Math.max(pen, 0.005 * wave.shortSide) : dotted ? 1.8 * pen : pen
+            ink = Qt.rgba(s.waveR, s.waveG, s.waveB, alpha)
+            if (lines.length || paths.length)
+                paths = dotted ? wave.dots(lines) : lines
+        }
+
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: Qt.rgba(trace.ink.r, trace.ink.g, trace.ink.b, trace.ink.a * 0.16)
+            strokeWidth: trace.pen * 3.8
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            PathMultiline { paths: trace.spectrum ? [] : trace.paths }
+        }
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: trace.ink
+            strokeWidth: trace.stroke
+            joinStyle: ShapePath.RoundJoin
+            capStyle: ShapePath.RoundCap
+            PathMultiline { paths: trace.paths }
+        }
+    }
+
+    Trace { id: first; anchors.fill: parent }
+    Loader {
+        id: second
+        anchors.fill: parent
+        active: false
+        sourceComponent: Trace {}
     }
 }
