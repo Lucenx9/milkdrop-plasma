@@ -28,7 +28,7 @@ jobs:
       contents: read
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
-      commit: ${{ steps.metadata.outputs.commit }}
+      commit: ${{ steps.checkout.outputs.commit }}
     env:
       DEBIAN_FRONTEND: noninteractive
     steps:
@@ -73,12 +73,12 @@ jobs:
             libplasma-dev libpipewire-0.3-dev nodejs appstream rustup libarchive-dev
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
         with:
           ref: refs/tags/${{ steps.resolve.outputs.tag }}
           persist-credentials: false
 
       - name: Verify the tag matches package metadata
-        id: metadata
         env:
           RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
         run: |
@@ -87,7 +87,6 @@ jobs:
             echo "Tag $RELEASE_TAG does not match version $version." >&2
             exit 1
           fi
-          printf 'commit=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Install the Rust toolchain
         run: rustup default 1.94.0
