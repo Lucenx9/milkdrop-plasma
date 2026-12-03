@@ -178,8 +178,8 @@ During a blend, the two presets use separate objects.
 
 - **Panel**: `CompactRepresentation` shows an active `Visualizer` at a lower resolution.
   Its length is 1, 2 or 3 times the panel thickness. The default is 2.
-  It stops when the popup or the full screen is open.
-  It also stops after 10 s of silence and becomes invisible. It keeps its size, so a click still opens the popup.
+  It stops when the popup or the full screen is open, and after 10 s of silence.
+  A stopped panel item is invisible. It keeps its size, so a click still opens the popup.
 - **No sound**: after 2 s with no sound, `main.qml` sets `quiet`. All views then use the synthetic audio.
   Therefore, the frame does not become black. When the sound starts again, the views use the analyzer immediately.
 - **Popup**: the `Visualizer` fills the popup. The controls show when the pointer is on the popup.
