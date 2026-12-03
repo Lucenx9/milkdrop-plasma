@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.components as PC3
 import "engine"
 
 // Full screen, on the screen that shows the widget. Esc, F or a double click closes it.
@@ -20,18 +21,27 @@ Window {
     onClosing: root.fullscreen = false
     onVisibilityChanged: if (win.visibility === Window.Minimized) root.fullscreen = false
 
-    Visualizer {
+    WidgetVisualizer {
         id: vis
         anchors.fill: parent
-        analyzer: root.analyzer
-        presetIndex: root.presetIndex
-        blendSeconds: root.pendingBlend
-        idle: root.quiet
-        reduceFlashing: root.cfg.reduceFlashing
         running: win.visible && win.visibility !== Window.Minimized
     }
 
+    PC3.Label {
+        visible: vis.notice !== "" && (vis.importFailed || presetTitle.opacity > 0)
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Kirigami.Units.largeSpacing }
+        text: vis.notice
+        color: "white"
+        wrapMode: Text.Wrap
+        padding: Kirigami.Units.smallSpacing
+        background: Rectangle {
+            radius: Kirigami.Units.cornerRadius
+            color: Qt.rgba(0, 0, 0, 0.65)
+        }
+    }
+
     PresetTitle {
+        id: presetTitle
         announce: root.cfg.showTitles
         text: vis.presetName
         font.pixelSize: Math.round(Kirigami.Theme.defaultFont.pixelSize * 2.4)

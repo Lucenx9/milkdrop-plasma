@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PC3
 import "engine"
@@ -27,21 +28,21 @@ Item {
         color: "black"
     }
 
-    Visualizer {
+    WidgetVisualizer {
         id: vis
         anchors.fill: parent
-        analyzer: root.analyzer
-        presetIndex: root.presetIndex
-        blendSeconds: root.pendingBlend
-        idle: root.quiet
-        reduceFlashing: root.cfg.reduceFlashing
         running: root.expanded && !root.fullscreen
-        onPresetNamesChanged: root.setPresetNames(presetNames)
     }
 
     HoverHandler { id: hover }
 
     readonly property string status: {
+        if (presetImport.notice !== "")
+            return presetImport.notice
+        if (vis.notice !== "")
+            return vis.notice
+        if (root.cfg.presetFolder && !root.useImported && !root.cfg.reduceFlashing)
+            return root.catalogNotice
         if (!vis.supported)
             return i18n("The visuals need a GPU renderer. The Qt Quick software renderer cannot show them.")
         if (root.analyzer === null)
@@ -74,7 +75,7 @@ Item {
     // Therefore, you can read them on all frames.
     Rectangle {
         id: controls
-        readonly property bool shown: hover.hovered || prevButton.activeFocus || nextButton.activeFocus
+        readonly property bool shown: hover.hovered || presetImport.activeFocus || prevButton.activeFocus || nextButton.activeFocus
             || randomButton.activeFocus || lockButton.activeFocus || fullscreenButton.activeFocus
 
         anchors { right: parent.right; bottom: parent.bottom; margins: Kirigami.Units.smallSpacing }
@@ -92,6 +93,14 @@ Item {
             id: row
             anchors.centerIn: parent
             spacing: 0
+
+            PresetImportButton {
+                id: presetImport
+                installer: root.presetInstaller
+                flat: true
+                display: QQC2.AbstractButton.IconOnly
+                onSelected: folder => root.cfg.presetFolder = folder.toString()
+            }
 
             PC3.ToolButton {
                 id: prevButton

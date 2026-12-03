@@ -4,7 +4,7 @@ project(milkdrop-plasma VERSION 1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Qml ShaderTools)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Qml Quick Concurrent Network ShaderTools)
 qt_standard_project_setup(REQUIRES 6.8)
 
 find_package(ECM 6 REQUIRED NO_MODULE)
@@ -17,6 +17,10 @@ pkg_check_modules(PipeWire REQUIRED IMPORTED_TARGET libpipewire-0.3>=1.4)
 
 plasma_install_package(package io.github.lucenx9.milkdrop)
 set(plasmoid_contents "${PLASMA_DATA_INSTALL_DIR}/plasmoids/io.github.lucenx9.milkdrop/contents")
+option(MILKDROP_IMPORT_PRESETS "Build the renderer for imported MilkDrop presets" ON)
+if(MILKDROP_IMPORT_PRESETS)
+    add_subdirectory(renderer)
+endif()
 add_subdirectory(plugin)
 
 file(GLOB shader_sources CONFIGURE_DEPENDS

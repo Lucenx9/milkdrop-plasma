@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls as QQC2
+import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasmoid
 
 Kirigami.FormLayout {
     property alias cfg_autoAdvance: autoAdvance.value
@@ -17,6 +19,26 @@ Kirigami.FormLayout {
     Kirigami.Separator {
         Kirigami.FormData.isSection: true
         Kirigami.FormData.label: i18n("Presets")
+    }
+
+    ColumnLayout {
+        Kirigami.FormData.label: i18n("Preset collections:")
+
+        Loader {
+            id: presetInstaller
+            source: "PresetInstaller.qml"
+        }
+
+        PresetImportButton {
+            id: presetImport
+            installer: presetInstaller.item
+            onSelected: folder => Plasmoid.configuration.presetFolder = folder.toString()
+        }
+
+        QQC2.Label {
+            visible: text !== ""
+            text: presetImport.notice
+        }
     }
 
     QQC2.SpinBox {

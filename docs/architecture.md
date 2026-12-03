@@ -8,7 +8,8 @@ It uses ASD-STE100 Simplified Technical English.
 Milkdrop Plasma is a widget (plasmoid) for the KDE Plasma 6 panel.
 It shows visuals in the style of MilkDrop.
 The visuals move with the audio that the computer plays.
-The widget uses dedicated GLSL shaders. It does not read `.milk` preset files.
+The widget uses dedicated GLSL shaders for its own presets.
+It uses Lactea for imported `.milk` and `.milk2` files.
 
 Target system: Plasma 6.3, Qt 6.8 and PipeWire 1.4 (Debian trixie).
 The build system is CMake with Extra CMake Modules (ECM).
@@ -26,7 +27,8 @@ main.qml ── CompactRepresentation (panel) / FullRepresentation (popup) / Ful
 
 | Path | Part | Function |
 |---|---|---|
-| `CMakeLists.txt`, `plugin/`, `install.sh`, `tests/` | Audio | The C++ QML module, the build, the installation and the test |
+| `plugin/` | C++ QML module | Audio capture, the preset collection, and the connection to the renderer |
+| `renderer/` | Presets | The process that renders imported presets and extracts archives |
 | `package/contents/ui/engine/`, `package/contents/shaders/` | Engine | `Visualizer.qml`, the shaders and the preset runtime |
 | `package/contents/ui/presets/Presets.js` | Presets | The 21 presets |
 | `package/metadata.json`, `package/contents/ui/*.qml`, `package/contents/config/` | Interface | The panel item, the popup, the full screen and the settings |
@@ -174,6 +176,29 @@ During a blend, the two presets use separate objects.
   }
 }
 ```
+
+## Imported preset renderer
+
+The settings store the folder URL in `presetFolder`.
+The widget reads the preset names in a background thread. It loads the contents of the selected file on demand.
+The widget stores the last imported preset by its path relative to the selected folder.
+
+The panel, popup, and full screen use `WidgetVisualizer.qml`.
+For an imported preset, the active view starts the installed `milkdrop-preset-renderer` process.
+The process links to Lactea and reads the preset and its textures. Its output is an RGBA image.
+The view sends audio samples from the same PipeWire capture. When audio is unavailable, the process uses synthetic audio.
+The view sends one frame request at a time. When the view becomes inactive, the widget stops the process.
+If the renderer stops or cannot load a preset, the view uses a preset that comes with the widget.
+
+The audio module also contains `PresetCollection`, `PresetInstaller`, and `ImportedView`.
+`AudioAnalyzer::takePresetAudio()` gives new samples to `ImportedView` through a private C++ connection.
+`PresetInstaller` downloads archives. The renderer process uses libarchive to extract presets and textures.
+The popup and the settings page use the same installer for each widget.
+The import process writes the files into a temporary directory. It renames that directory when the import completes.
+The widget uses a lock to permit one import at a time in the library.
+When an import starts, the widget removes temporary directories from earlier imports.
+
+Lactea supports `.milk` and `.milk2` files. It uses a substitute for protected MilkDrop 3 shaders. [Lactea compatibility](https://github.com/M0Rf30/lactea/blob/v0.2.3/docs/md3.md)
 
 ## Interface 4: panel, popup and settings
 
