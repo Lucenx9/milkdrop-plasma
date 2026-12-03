@@ -16,6 +16,14 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(PipeWire REQUIRED IMPORTED_TARGET libpipewire-0.3>=1.4)
 
 plasma_install_package(package io.github.lucenx9.milkdrop)
+install(FILES assets/icon.svg
+        DESTINATION "${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps"
+        RENAME io.github.lucenx9.milkdrop.svg)
+foreach(size IN ITEMS 16 22 24)
+    install(FILES package/contents/images/milkdrop-small.svg
+            DESTINATION "${KDE_INSTALL_ICONDIR}/hicolor/${size}x${size}/apps"
+            RENAME io.github.lucenx9.milkdrop.svg)
+endforeach()
 set(plasmoid_contents "${PLASMA_DATA_INSTALL_DIR}/plasmoids/io.github.lucenx9.milkdrop/contents")
 option(MILKDROP_IMPORT_PRESETS "Build the renderer for imported MilkDrop presets" ON)
 if(MILKDROP_IMPORT_PRESETS)
