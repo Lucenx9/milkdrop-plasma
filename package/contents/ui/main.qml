@@ -19,6 +19,7 @@ PlasmoidItem {
     readonly property string screenName: Screen.name // the screen that shows the widget, for the full screen
     property bool silent: false
     property bool quiet: false // no sound for 2 s: the engine shows the synthetic audio
+    readonly property bool canAdvance: !silent || expanded || fullscreen
 
     property var history: []
     property double lastSound: Date.now()
@@ -102,6 +103,8 @@ PlasmoidItem {
 
     // The popup and the full-screen window use this function. It returns true if it used the key.
     function handleKey(event) {
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+            return false
         switch (event.key) {
         case Qt.Key_Space: next(userBlend); break
         case Qt.Key_Backspace: previous(userBlend); break
@@ -121,13 +124,7 @@ PlasmoidItem {
         return true
     }
 
-    onFullscreenChanged: {
-        if (!root.fullscreen)
-            return
-        root.expanded = false
-        root.silent = false // the silence gate is only for the panel item
-    }
-    onExpandedChanged: if (root.expanded) root.silent = false
+    onFullscreenChanged: if (root.fullscreen) root.expanded = false
 
     Loader {
         id: audioLoader
@@ -164,7 +161,7 @@ PlasmoidItem {
     function hardCutCheck(loudness, dt) {
         const floor = 2.5
         const halflife = 60
-        if (cfg.hardCuts && !cfg.reduceFlashing && !cfg.locked && !silent && loudness > cutThreshold * 3) {
+        if (cfg.hardCuts && !cfg.reduceFlashing && !cfg.locked && canAdvance && loudness > cutThreshold * 3) {
             show(randomOther(), 0, true)
             cutThreshold *= 2
         } else {
@@ -174,15 +171,13 @@ PlasmoidItem {
 
     Timer {
         // Check for silence even if the analyzer stops sending updates.
-        readonly property bool inPanel: !root.expanded && !root.fullscreen
         interval: 1000
         repeat: true
-        running: root.analyzer !== null && (!root.quiet || (inPanel && !root.silent))
+        running: root.analyzer !== null && !root.silent
         onTriggered: {
             const elapsed = Date.now() - root.lastSound
             root.quiet = elapsed > 2000
-            if (inPanel)
-                root.silent = elapsed > 10000
+            root.silent = elapsed > 10000
         }
     }
 
@@ -197,7 +192,7 @@ PlasmoidItem {
         }
         interval: (root.cfg.autoAdvance + jitter) * 1000
         repeat: true
-        running: root.cfg.autoAdvance > 0 && !root.cfg.locked && !root.silent
+        running: root.cfg.autoAdvance > 0 && !root.cfg.locked && root.canAdvance
         onTriggered: root.next(root.cfg.blendSeconds) // show() starts the timer again
     }
 
