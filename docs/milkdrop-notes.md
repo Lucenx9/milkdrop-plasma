@@ -115,24 +115,39 @@ MilkDrop divides each color by its largest channel, then maps the result to 0.5.
 The GPU interpolates the four colors across the screen and multiplies the image by the result.
 This slow tint is an important part of the MilkDrop appearance.
 
-## Waves (`milkdropfs.cpp:2682 DrawWave`)
+## Waves
 
-The waves use stereo audio. Some modes draw the left channel against the right channel.
-The wave color is (wave_r, wave_g, wave_b) × wave_a.
-Options: additive blend, dots and thick lines.
-`bModWaveAlphaByVolume` multiplies the alpha by (bass+mid+treb)/3, between two limits.
-`wave_mystery` (−1..1) changes the shape. Each mode uses it differently.
+MilkDrop reads 576 samples per channel. Its default display filter starts with the first sample.
+Each subsequent output uses 25% of the current sample and 75% of the previous output.
+The widget averages each group of four outputs. The FFT and the level meter use the original samples.
+[Display filter](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/vis_milk2/milkdropfs.cpp#L849-L859) and [default filter weight](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/vis_milk2/state.cpp#L572).
 
-The modes:
+MilkDrop uses a base length of 480 samples. Some modes read later samples from the same window.
+The widget keeps the input order across the full window. MilkDrop can align each channel with the previous frame.
+[Sample count](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/vis_milk2/defines.h#L188) and [channel alignment](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/vis_milk2/pluginshell.cpp#L2342).
 
-0. A circle. The radius is `0.5 + 0.4*R[i] + mystery`. The circle turns slowly (time*0.2).
-1. A spiral scope. The radius comes from R. The angle is `L*1.57 + time*2.3`.
-2. An XY scope with dots at the center (x = R, y = L), with low alpha.
-3. The same as mode 2, with alpha × treb².
-4. A horizontal line from L, with momentum smoothing. Mystery sets the smoothing.
-5. An "explosive hash": products of L and R, with rotation.
-6. A line at an angle. Mystery sets the angle.
-7. Two parallel lines, one for L and one for R.
+The table uses input sample positions before the widget averages the samples.
+`L` and `R` include the wave scale. The widget draws up to 120 points per trace.
+[Wave equations](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/vis_milk2/milkdropfs.cpp#L2781-L3155).
+
+| Mode | Shape | Input and motion |
+|---|---|---|
+| 0 | Circle | The radius uses 240 right samples from position 120. A cosine blend closes the seam. The angle increases by 0.2 radians per second. |
+| 1 | Spiral scope | The first 240 right samples set the radius. The angle is `1.57 × L[i+32] + 2.3 × time`. |
+| 2 | XY scope | The coordinates are `R[i]` and `L[i+32]` for 480 positions. The trace has low alpha. |
+| 3 | XY scope with treble control | The coordinates are the same as mode 2. Alpha varies with the square of the treble level. |
+| 4 | Horizontal line | The left channel sets the height. The right channel at offset 25 changes the horizontal position. Mystery controls momentum on both axes. |
+| 5 | Explosive hash | The coordinates are `R[i] × L[i+32] + L[i] × R[i+32]` and `R[i]² − L[i+32]²`. They rotate by 0.3 radians per second. |
+| 6 | Angled line | Mystery sets the angle. The left channel moves the line across its direction. Wave X sets its transverse position. |
+| 7 | Two channel lines | Each line moves like mode 6 with its own channel. The two offsets from the center line are `+waveY²` and `−waveY²`. |
+| 8 | Spectrum bars | The widget draws vertical bars for the spectrum bins. |
+| 9 | Radial spectrum | The widget draws the spectrum bars around a circle. |
+
+Modes 4, 6 and 7 use the center of the base window. Their sample count is at most one third of the width in pixels.
+The limit before the width adjustment is 480 samples for mode 4 and 240 samples for modes 6 and 7.
+Modes 2, 3 and 5 use the nearest MilkDrop texture width for alpha, from 256 to 2048 pixels.
+`waveDots` selects individual points. The widget draws these points directly from the reduced waveform.
+MilkDrop also inserts intermediate vertices before it draws the wave. [Wave drawing](https://github.com/milkdrop2077/MilkDrop3/blob/6b39088f789441e18cc1665519ee7ffe439cece5/code/vis_milk2/milkdropfs.cpp#L3235-L3296).
 
 ## Preset changes
 

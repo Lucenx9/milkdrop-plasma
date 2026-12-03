@@ -10,7 +10,7 @@ var fields = {
     sx: [1, 0.5, 2], sy: [1, 0.5, 2], wrap: [1, 0, 1], obSize: [0, 0, 0.25],
     obR: [0, 0, 1], obG: [0, 0, 1], obB: [0, 0, 1], obA: [0, 0, 1],
     ibSize: [0, 0, 0.25], ibR: [0, 0, 1], ibG: [0, 0, 1], ibB: [0, 0, 1], ibA: [0, 0, 1],
-    waveMode: [0, 0, 5], waveAdditive: [0, 0, 1], waveModAlphaByVolume: [0, 0, 1], waveR: [1, 0, 1], waveG: [1, 0, 1], waveB: [1, 0, 1],
+    waveMode: [0, 0, 9], waveDots: [0, 0, 1], waveAdditive: [0, 0, 1], waveModAlphaByVolume: [0, 0, 1], waveR: [1, 0, 1], waveG: [1, 0, 1], waveB: [1, 0, 1],
     waveA: [0.8, 0, 1], waveScale: [1, 0.05, 5], waveThick: [2, 0.2, 16],
     waveX: [0.5, 0, 1], waveY: [0.5, 0, 1], waveMystery: [0, -1, 1],
     echoZoom: [1, 0.25, 4], echoAlpha: [0, 0, 1], echoOrient: [0, 0, 3],
@@ -96,8 +96,8 @@ function synthetic(t) {
     var snare = Math.exp(-6 * ((beat + 1) % 2))
     var hat = Math.exp(-5 * ((beat * 2 + 0.3) % 1))
     var left = [], right = [], bins = []
-    for (var i = 0; i < 128; ++i) {
-        var a = i * Math.PI * 2 / 127
+    for (var i = 0; i < 144; ++i) {
+        var a = (i + 0.5) * Math.PI * 2 / 144
         left.push((0.42 + 0.32 * kick) * Math.sin(a * 2 + t * 3.2)
             + 0.19 * Math.sin(a * 5 - t * 4.7) + 0.09 * Math.sin(a * 11 + t * 6.1))
         right.push((0.42 + 0.32 * kick) * Math.sin(a * 2 + t * 3.2 + 0.75)
