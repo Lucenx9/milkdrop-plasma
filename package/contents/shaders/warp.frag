@@ -9,18 +9,33 @@ layout(std140, binding = 0) uniform Params {
     float progress;
     float additive;
     float wrapMode;
+    float step30;
     vec4 motion, stretch, drift, frequency, outerColor, innerColor;
     vec4 oldMotion, oldStretch, oldDrift, oldFrequency, oldOuterColor, oldInnerColor;
-    vec3 paint, oldPaint;
+    vec4 radialMotion, oldRadialMotion; // swirl, relative ripple amplitude, frequency, phase
+    vec3 paint;
+    float foldSector;
+    vec3 oldPaint;
+    float oldFoldSector;
 };
 layout(binding = 1) uniform sampler2D history;
 layout(binding = 2) uniform sampler2D waveImage;
 layout(binding = 3) uniform sampler2D noiseMap;
 
-vec2 warpUV(vec2 xy, vec2 aspectXY, float exponent, vec4 m, vec4 stretchAt, vec4 warp, vec4 f) {
-    // exp2(log2(zoom) * step30 * pow(zoomExp, radius*2-1)).
-    float invZoom = exp2(-m.x * exp2(m.y * exponent));
-    vec2 p = vec2(xy.x, -xy.y) * aspectXY * (0.5 * invZoom) + 0.5;
+vec2 warpUV(vec2 xy, float rad, vec4 m, vec4 stretchAt, vec4 warp, vec4 f, vec4 radial, float sector) {
+    // The feature switches have the same value for all pixels.
+    float logZoom = m.x;
+    if (radial.y != 0.0)
+        logZoom += step30 * log2(1.0 + radial.y * sin(rad * radial.z - radial.w));
+    float invZoom = exp2(-logZoom * exp2(m.y * (rad * 2.0 - 1.0)));
+    vec2 p = xy * viewport.xy;
+    if (sector > 0.0) {
+        // atan needs an x that is not zero on the vertical axis.
+        float ang = atan(p.y, mix(1.0e-7, p.x, sign(abs(p.x))));
+        ang = abs(mod(ang + sector * 0.5, sector) - sector * 0.5);
+        p = rad * vec2(cos(ang), sin(ang));
+    }
+    p = vec2(p.x, -p.y) * (0.5 * invZoom) + 0.5;
     p = (p - stretchAt.xy) * stretchAt.zw + stretchAt.xy;
     float t = warp.w;
     vec2 ripple = vec2(sin(t * 0.333 + xy.x * f.x - xy.y * f.w),
@@ -28,8 +43,13 @@ vec2 warpUV(vec2 xy, vec2 aspectXY, float exponent, vec4 m, vec4 stretchAt, vec4
                 + vec2(cos(t * 0.753 - xy.x * f.y + xy.y * f.z),
                        sin(t * 0.825 + xy.x * f.x + xy.y * f.w));
     p += ripple * warp.z;
-    p = mat2(m.z, m.w, -m.w, m.z) * (p - stretchAt.xy) + stretchAt.xy - warp.xy;
-    return (p - 0.5) / aspectXY + 0.5;
+    vec2 rot = m.zw;
+    if (radial.x != 0.0) {
+        float angle = radial.x * (1.0 - rad);
+        rot = mat2(rot.x, rot.y, -rot.y, rot.x) * vec2(cos(angle), sin(angle));
+    }
+    p = mat2(rot.x, rot.y, -rot.y, rot.x) * (p - stretchAt.xy) + stretchAt.xy - warp.xy;
+    return (p - 0.5) / viewport.xy + 0.5;
 }
 
 float wipe(vec2 uv) {
@@ -61,15 +81,15 @@ vec3 bordered(vec3 rgb, float edge, vec3 style, vec4 outer, vec4 inner) {
 void main() {
     vec2 uv = qt_TexCoord0;
     vec2 xy = vec2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
-    float exponent = length(xy * viewport.xy) * 2.0 - 1.0;
-    vec2 tap = warpUV(xy, viewport.xy, exponent, motion, stretch, drift, frequency);
+    float rad = length(xy * viewport.xy);
+    vec2 tap = warpUV(xy, rad, motion, stretch, drift, frequency, radialMotion, foldSector);
     vec2 toEdge = min(uv, 1.0 - uv);
     float edge = min(toEdge.x, toEdge.y);
     vec3 rgb;
     // The branch is the same for all pixels in a draw. Only a blend calculates a second warp.
     if (transition.x >= 0.0) {
         float w = wipe(uv);
-        vec2 oldTap = warpUV(xy, viewport.xy, exponent, oldMotion, oldStretch, oldDrift, oldFrequency);
+        vec2 oldTap = warpUV(xy, rad, oldMotion, oldStretch, oldDrift, oldFrequency, oldRadialMotion, oldFoldSector);
         tap = mix(oldTap, tap, w);
         vec3 sharedRGB = historyAt(tap);
         rgb = mix(bordered(sharedRGB, edge, oldPaint, oldOuterColor, oldInnerColor),

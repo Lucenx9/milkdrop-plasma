@@ -18,6 +18,21 @@ AudioDsp::Samples tone(double hz)
     return samples;
 }
 
+bool waveformCoversWindow()
+{
+    AudioDsp::Samples samples{};
+    samples.front()[0] = 1;
+    samples.back()[1] = -1;
+    const auto result = AudioDsp::Analyzer{}.analyze(samples, 1, 1.0 / 60);
+    // The first sample starts the filter. The last sample enters the filter with a weight of 0.25.
+    const double first = (1 + 0.75 + 0.5625 + 0.421875) / 4;
+    return result.level == std::sqrt(1.0 / samples.size())
+        && result.waveformLeft.size() == 144
+        && result.waveformLeft.front() == first
+        && result.waveformRight.front() == 0
+        && result.waveformRight.back() == -0.25 / 4;
+}
+
 // A ring of 4 frames. The frame at byte 28 continues at the start of the ring.
 bool ringWraps()
 {
@@ -54,8 +69,8 @@ int main()
         return 1;
     }
 
-    if (!(bass.level > 0) || bass.waveform[0].back() == 0 || bass.waveform[0].back() != -bass.waveform[1].back()) {
-        std::cerr << "The waveform and RMS must keep both stereo channels.\n";
+    if (!waveformCoversWindow()) {
+        std::cerr << "The RMS level and the waveform must use the full stereo window.\n";
         return 1;
     }
 

@@ -272,12 +272,12 @@ void AudioAnalyzer::setSensitivity(qreal sensitivity)
 
 QList<qreal> AudioAnalyzer::waveformLeft() const
 {
-    return {m_result.waveform[0].begin(), m_result.waveform[0].end()};
+    return {m_result.waveformLeft.begin(), m_result.waveformLeft.end()};
 }
 
 QList<qreal> AudioAnalyzer::waveformRight() const
 {
-    return {m_result.waveform[1].begin(), m_result.waveform[1].end()};
+    return {m_result.waveformRight.begin(), m_result.waveformRight.end()};
 }
 
 QList<qreal> AudioAnalyzer::spectrum() const

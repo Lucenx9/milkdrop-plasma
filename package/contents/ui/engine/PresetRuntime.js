@@ -4,11 +4,13 @@
 var fields = {
     decay: [0.97, 0.8, 1], zoom: [1.01, 0.5, 2], zoomExp: [1, 0.1, 5],
     rot: [0, -0.5, 0.5], warp: [0, 0, 2], warpSpeed: [1, -6, 6], warpScale: [1, 0.1, 8],
+    swirl: [0, -0.5, 0.5], fold: [0, 0, 16],
+    ripple: [0, 0, 0.25], rippleFreq: [16, 0, 64], rippleSpeed: [3, -20, 20],
     dx: [0, -0.25, 0.25], dy: [0, -0.25, 0.25], cx: [0.5, 0, 1], cy: [0.5, 0, 1],
     sx: [1, 0.5, 2], sy: [1, 0.5, 2], wrap: [1, 0, 1], obSize: [0, 0, 0.25],
     obR: [0, 0, 1], obG: [0, 0, 1], obB: [0, 0, 1], obA: [0, 0, 1],
     ibSize: [0, 0, 0.25], ibR: [0, 0, 1], ibG: [0, 0, 1], ibB: [0, 0, 1], ibA: [0, 0, 1],
-    waveMode: [0, 0, 5], waveAdditive: [0, 0, 1], waveModAlphaByVolume: [0, 0, 1], waveR: [1, 0, 1], waveG: [1, 0, 1], waveB: [1, 0, 1],
+    waveMode: [0, 0, 9], waveDots: [0, 0, 1], waveAdditive: [0, 0, 1], waveModAlphaByVolume: [0, 0, 1], waveR: [1, 0, 1], waveG: [1, 0, 1], waveB: [1, 0, 1],
     waveA: [0.8, 0, 1], waveScale: [1, 0.05, 5], waveThick: [2, 0.2, 16],
     waveX: [0.5, 0, 1], waveY: [0.5, 0, 1], waveMystery: [0, -1, 1],
     echoZoom: [1, 0.25, 4], echoAlpha: [0, 0, 1], echoOrient: [0, 0, 3],
@@ -16,17 +18,17 @@ var fields = {
     brighten: [0, 0, 1], darken: [0, 0, 1], solarize: [0, 0, 1]
 }
 var keys = Object.keys(fields)
-var choices = ["waveMode", "echoOrient", "wrap", "waveModAlphaByVolume",
+var choices = ["waveMode", "waveDots", "echoOrient", "wrap", "waveModAlphaByVolume",
                "invert", "brighten", "darken", "solarize"]
 var continuous = keys.filter(function(key) { return choices.indexOf(key) < 0 })
 var fallbacks = [
     { name: "Opal Current", zoom: 1.014, rot: 0.012, warp: 0.75, decay: 0.982,
       waveR: 0.1, waveG: 0.85, waveB: 1, gamma: 1.25, waveMystery: 0.05, shader: 0.6,
       perFrame: function(s, t) { s.waveG = 0.55 + 0.4 * Math.sin(t.time * 1.8); } },
-    { name: "Afterimage", waveMode: 3, zoom: 1.018, rot: -0.016, dy: -0.004,
+    { name: "Afterimage", waveMode: 4, zoom: 1.018, rot: -0.016, dy: -0.004,
       decay: 0.984, warp: 1.2, waveR: 1, waveG: 0.26, waveB: 0.52,
       echoZoom: 1.13, echoAlpha: 0.23, echoOrient: 2 },
-    { name: "Ion Crown", waveMode: 5, rot: 0.017, zoom: 0.985, warp: 0.6,
+    { name: "Ion Crown", waveMode: 9, rot: 0.017, zoom: 0.985, warp: 0.6,
       decay: 0.977, waveR: 1, waveG: 0.73, waveB: 0.18, gamma: 1.25,
       perFrame: function(s, t) { s.waveG = 0.55 + 0.35 * Math.sin(t.time * 2.2); } }
 ]
@@ -46,7 +48,19 @@ function base(preset) {
 }
 
 function enter(preset, time, duration) {
-    return { preset: preset, base: base(preset), start: time, duration: duration, failed: false }
+    var entry = { preset: preset, base: base(preset), q: {}, start: time, duration: duration, failed: false }
+    try {
+        if (preset.init)
+            preset.init(entry.q)
+    } catch (error) {
+        fail(entry, error)
+    }
+    return entry
+}
+
+function fail(entry, error) {
+    entry.failed = true
+    console.warn("MilkDrop preset", entry.preset.name, error)
 }
 
 function evaluate(entry, audio) {
@@ -54,10 +68,9 @@ function evaluate(entry, audio) {
         return entry.base
     var state = Object.assign({}, entry.base)
     try {
-        entry.preset.perFrame(state, audio)
+        entry.preset.perFrame(state, audio, entry.q)
     } catch (error) {
-        entry.failed = true
-        console.warn("MilkDrop preset", entry.preset.name, error)
+        fail(entry, error)
         return entry.base
     }
     for (var key of keys) {
@@ -83,8 +96,8 @@ function synthetic(t) {
     var snare = Math.exp(-6 * ((beat + 1) % 2))
     var hat = Math.exp(-5 * ((beat * 2 + 0.3) % 1))
     var left = [], right = [], bins = []
-    for (var i = 0; i < 128; ++i) {
-        var a = i * Math.PI * 2 / 127
+    for (var i = 0; i < 144; ++i) {
+        var a = (i + 0.5) * Math.PI * 2 / 144
         left.push((0.42 + 0.32 * kick) * Math.sin(a * 2 + t * 3.2)
             + 0.19 * Math.sin(a * 5 - t * 4.7) + 0.09 * Math.sin(a * 11 + t * 6.1))
         right.push((0.42 + 0.32 * kick) * Math.sin(a * 2 + t * 3.2 + 0.75)

@@ -8,13 +8,17 @@ namespace AudioDsp
 {
 constexpr int SampleRate = 48000;
 constexpr std::size_t WindowSize = 576;
+constexpr std::size_t WaveformGroup = 4;
+static_assert(WindowSize % WaveformGroup == 0);
+using Waveform = std::array<double, WindowSize / WaveformGroup>;
 using StereoFrame = std::array<float, 2>;
 using Samples = std::array<StereoFrame, WindowSize>;
 
 struct Result {
     std::array<double, 3> bands{1, 1, 1};
     std::array<double, 3> attenuated{1, 1, 1};
-    std::array<std::array<double, 128>, 2> waveform{};
+    Waveform waveformLeft{};
+    Waveform waveformRight{};
     std::array<double, 64> spectrum{};
     double level = 0;
 };

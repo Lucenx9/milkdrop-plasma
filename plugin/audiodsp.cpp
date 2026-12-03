@@ -51,6 +51,35 @@ void fft(FrequencyBins &bins)
         }
     }
 }
+
+void readWindow(const Samples &samples, double gain, FrequencyBins &bins, Result &result)
+{
+    static const auto window = [] {
+        std::array<double, WindowSize> weights;
+        for (std::size_t i = 0; i < WindowSize; ++i) {
+            weights[i] = 0.5 - 0.5 * std::cos(Tau * i / WindowSize);
+        }
+        return weights;
+    }();
+
+    double sumSquares = 0;
+    const auto applyGain = [gain](float sample) {
+        return std::isfinite(sample) ? std::clamp(sample * gain, -1.0, 1.0) : 0.0;
+    };
+    double filteredLeft = applyGain(samples.front()[0]);
+    double filteredRight = applyGain(samples.front()[1]);
+    for (std::size_t i = 0; i < WindowSize; ++i) {
+        const double left = applyGain(samples[i][0]);
+        const double right = applyGain(samples[i][1]);
+        sumSquares += left * left + right * right;
+        bins[i] = left * window[i];
+        filteredLeft = std::lerp(left, filteredLeft, 0.75);
+        filteredRight = std::lerp(right, filteredRight, 0.75);
+        result.waveformLeft[i / WaveformGroup] += filteredLeft / WaveformGroup;
+        result.waveformRight[i / WaveformGroup] += filteredRight / WaveformGroup;
+    }
+    result.level = std::sqrt(sumSquares / (2 * WindowSize));
+}
 }
 
 StereoFrame readFrame(const std::byte *ring, std::size_t size, std::size_t at)
@@ -66,32 +95,9 @@ StereoFrame readFrame(const std::byte *ring, std::size_t size, std::size_t at)
 
 Result Analyzer::analyze(const Samples &samples, double gain, double elapsedSeconds)
 {
-    static const auto window = [] {
-        std::array<double, WindowSize> weights;
-        for (std::size_t i = 0; i < WindowSize; ++i) {
-            weights[i] = 0.5 - 0.5 * std::cos(Tau * i / WindowSize);
-        }
-        return weights;
-    }();
-
     Result result;
     FrequencyBins bins{};
-    double sumSquares = 0;
-    const std::size_t waveformStart = WindowSize - result.waveform.front().size();
-    const auto applyGain = [gain](float sample) {
-        return std::isfinite(sample) ? std::clamp(sample * gain, -1.0, 1.0) : 0.0;
-    };
-    for (std::size_t i = 0; i < WindowSize; ++i) {
-        const double left = applyGain(samples[i][0]);
-        const double right = applyGain(samples[i][1]);
-        sumSquares += left * left + right * right;
-        bins[i] = left * window[i];
-        if (i >= waveformStart) {
-            result.waveform[0][i - waveformStart] = left;
-            result.waveform[1][i - waveformStart] = right;
-        }
-    }
-    result.level = std::sqrt(sumSquares / (2 * WindowSize));
+    readWindow(samples, gain, bins, result);
 
     std::array<double, PositiveBins> magnitudes{};
     if (result.level > 0) {

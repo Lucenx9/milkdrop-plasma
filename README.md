@@ -10,7 +10,7 @@ It shows visuals in the style of MilkDrop. The visuals move with the music that 
 ![The visualizer in full screen](assets/fullscreen.jpg)
 
 The widget uses dedicated shaders. It does not read `.milk` preset files.
-It includes 18 original presets.
+It includes 21 original presets.
 It operates in the same way as MilkDrop. It uses feedback with warp, waves and a composite pass.
 It also uses blends that are different for each pixel, and hard cuts on loud beats.
 For the details, refer to [docs/milkdrop-notes.md](docs/milkdrop-notes.md).
@@ -97,7 +97,7 @@ You can change these settings:
 - The blend time
 - Random order
 - Hard cuts on loud beats
-- Reduce flashing light: beats do not change the colors or the preset immediately
+- Reduce flashing light: beats do not invert, solarize or brighten the frame, and do not change the preset immediately
 - Preset lock and preset names
 - The quality and the size in the panel
 - The audio sensitivity

@@ -28,7 +28,7 @@ main.qml ── CompactRepresentation (panel) / FullRepresentation (popup) / Ful
 |---|---|---|
 | `CMakeLists.txt`, `plugin/`, `install.sh`, `tests/` | Audio | The C++ QML module, the build, the installation and the test |
 | `package/contents/ui/engine/`, `package/contents/shaders/` | Engine | `Visualizer.qml`, the shaders and the preset runtime |
-| `package/contents/ui/presets/Presets.js` | Presets | The 18 presets |
+| `package/contents/ui/presets/Presets.js` | Presets | The 21 presets |
 | `package/metadata.json`, `package/contents/ui/*.qml`, `package/contents/config/` | Interface | The panel item, the popup, the full screen and the settings |
 
 ## Interface 1: `AudioAnalyzer` (C++)
@@ -46,9 +46,12 @@ Therefore, an environment variable is not necessary for Plasma to find the modul
 | `bass`, `mid`, `treb` | real, read only | The band energy divided by the long-term average. Refer to `milkdrop-notes.md`. Music gives approximately 1.0. A beat gives more than 1.3. Silence gives 1.0. |
 | `bassAtt`, `midAtt`, `trebAtt` | real, read only | The same values, with more smoothing |
 | `level` | real, read only | The RMS level, from 0 to 1 |
-| `waveformLeft`, `waveformRight` | `QList<qreal>`, read only | 128 samples for each channel, from −1 to 1 |
+| `waveformLeft`, `waveformRight` | `QList<qreal>`, read only | 144 points for each channel, from −1 to 1. Each point gives the average of four filtered samples. |
 | `spectrum` | `QList<qreal>`, read only | 64 bins on a logarithmic scale, from 0 to 1 |
 | `sensitivity` | real, read/write | The input gain. The default is 1.0. |
+
+The waveform covers all 576 input samples (12 ms at 48 kHz).
+The waveform filter uses 25% of the current sample and 75% of the previous filter output.
 
 The signal `updated()` occurs one time for each analysis step, at approximately 60 Hz.
 When no samples come, the step occurs 4 times each second.
@@ -92,6 +95,7 @@ Each frame has these steps, as in MilkDrop. Refer to `milkdrop-notes.md` for the
 
 1. The **warp** pass reads the previous frame through a transformation for each pixel.
    The preset controls the zoom, rotation, warp, translation, center and stretch.
+   It can also change the rotation and zoom with distance or fold the angle into mirror sectors.
    The pass multiplies the result by `decay` and draws the borders.
 2. The **wave** layer draws the waveform or the spectrum on top.
 3. A recursive `ShaderEffectSource` keeps the result for the next frame.
@@ -116,6 +120,13 @@ It changes to the latest preset immediately. Therefore, it does not show an old 
 The file starts with `.pragma library` and defines `var presets = [ ... ]`.
 All fields are optional. The engine supplies the default values.
 The names are the same as in MilkDrop, where possible.
+The warp uses `rad` for the distance from the image center after aspect correction.
+
+The engine creates an empty object `q` each time it starts a preset.
+If the preset defines `init(q)`, the engine calls it one time before the first frame.
+Each call to `perFrame(s, t, q)` receives a copy of the base settings and the same `q`.
+Use `q` to keep values between frames.
+During a blend, the two presets use separate objects.
 
 ```js
 {
@@ -125,6 +136,11 @@ The names are the same as in MilkDrop, where possible.
   zoom: 1.01,            // more than 1 zooms in
   zoomExp: 1.0,          // the radial zoom curve; more than 1 is stronger at the edges
   rot: 0.0,              // radians for each frame
+  swirl: 0.0,            // −0.5..0.5 radians for each frame. Adds swirl * (1 - rad) to rot.
+  fold: 0.0,             // 0..16 sectors. The engine rounds to the nearest integer. 0 and 1 are off.
+  ripple: 0.0,           // 0..0.25. Adds ripple * sin(rad * rippleFreq - time * rippleSpeed) to zoom.
+  rippleFreq: 16.0,      // 0..64 radians for each unit of rad
+  rippleSpeed: 3.0,      // −20..20 radians each second
   warp: 0.0,             // 0..2, the amount of distortion
   warpSpeed: 1.0, warpScale: 1.0,
   dx: 0.0, dy: 0.0,      // translation for each frame (UV units)
@@ -134,8 +150,10 @@ The names are the same as in MilkDrop, where possible.
   obSize: 0.0, obR: 0, obG: 0, obB: 0, obA: 0,   // outer border
   ibSize: 0.0, ibR: 0, ibG: 0, ibB: 0, ibA: 0,   // inner border, inside the outer border
   // wave
-  waveMode: 0,           // 0 circle, 1 spiral scope, 2 XY scope (left against right),
-                         // 3 horizontal line, 4 spectrum bars, 5 radial spectrum
+  waveMode: 0,           // 0 circle, 1 spiral scope, 2 XY scope, 3 XY scope with treble control,
+                         // 4 horizontal line, 5 explosive hash, 6 angled line, 7 two channel lines,
+                         // 8 spectrum bars, 9 radial spectrum
+  waveDots: 0,           // 0 draws lines. 1 draws one dot at each point.
   waveR: 1, waveG: 1, waveB: 1, waveA: 0.8,
   waveScale: 1.0, waveThick: 2.0, waveX: 0.5, waveY: 0.5, waveMystery: 0.0,  // mystery −1..1 changes the shape
   waveAdditive: 0, waveModAlphaByVolume: 0,
@@ -144,9 +162,13 @@ The names are the same as in MilkDrop, where possible.
   gamma: 1.0,            // brightness multiplier (the 'gamma' of MilkDrop)
   shader: 0.0,           // 0..1, the amount of the slow four-corner color tint
   invert: 0, brighten: 0, darken: 0, solarize: 0,
-  // equation for each frame (optional). Change `s`. Do not change `t`.
+  // Optional functions. Change s and q in perFrame. The engine makes t read-only.
+  init: function (q) { q.zoom = 1.01; },
   // t = { time, frame, fps, bass, mid, treb, bass_att, mid_att, treb_att, progress }
-  perFrame: function (s, t) { s.zoom = 1.0 + 0.03 * t.bass_att; }
+  perFrame: function (s, t, q) {
+    q.zoom += 0.1 * (1.0 + 0.03 * t.bass_att - q.zoom);
+    s.zoom = q.zoom;
+  }
 }
 ```
 
