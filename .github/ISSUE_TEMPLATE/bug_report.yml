@@ -1,0 +1,41 @@
+name: Bug report
+description: Report a crash or an incorrect behavior.
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Describe what occurs. Describe what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: Give the steps that cause the problem.
+      placeholder: |
+        1. Open the widget settings.
+        2. Change "Size in the panel".
+    validations:
+      required: true
+  - type: textarea
+    id: system
+    attributes:
+      label: System
+      description: Give the versions. The Info Center (kinfo) shows most of them.
+      placeholder: |
+        Distribution:
+        Plasma:
+        Qt:
+        PipeWire:
+        Session (Wayland or X11):
+        GPU and driver:
+    validations:
+      required: true
+  - type: textarea
+    id: crash
+    attributes:
+      label: Crash data
+      description: For a crash, attach the output of `coredumpctl info plasmashell` and the plasmashell log of that time.
+      render: shell
