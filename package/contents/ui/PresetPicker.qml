@@ -318,7 +318,9 @@ FocusScope {
             QQC2.Label {
                 Layout.fillWidth: true
                 visible: text !== ""
-                text: picker.selectionFailed ? i18n("Cannot select this preset.") : (root.presetInstaller?.notice ?? "")
+                text: picker.selectionFailed ? i18n("Cannot select this preset.")
+                    : (root.presetInstaller?.notice || (root.cfg.reduceFlashing
+                        ? i18n("Reduced flashing light uses built-in presets.") : ""))
                 wrapMode: Text.Wrap
             }
 
