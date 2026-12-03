@@ -1122,5 +1122,224 @@ var presets = [
             s.waveThick = 3.0 + 1.8 * tp;
             s.waveG = 0.16 + 0.42 * (tp < 1.5 ? tp : 1.5);
         }
+    },
+
+    // 19. A 6-sector jade kaleidoscope that an off-center circle feeds
+    {
+        name: "Jade rosette",
+        decay: 0.968,
+        zoom: 1.016,
+        zoomExp: 1.15,
+        rot: 0.012,
+        swirl: 0.0,
+        fold: 6,
+        ripple: 0.0,
+        rippleFreq: 16.0,
+        rippleSpeed: 3.0,
+        warp: 0.4,
+        warpSpeed: 0.55,
+        warpScale: 1.6,
+        dx: 0.0,
+        dy: 0.0,
+        cx: 0.5,
+        cy: 0.5,
+        sx: 1.0,
+        sy: 1.0,
+        wrap: 1,
+        obSize: 0.0,
+        obR: 0.0,
+        obG: 0.0,
+        obB: 0.0,
+        obA: 0.0,
+        ibSize: 0.0,
+        ibR: 0.0,
+        ibG: 0.0,
+        ibB: 0.0,
+        ibA: 0.0,
+        waveMode: 0,
+        waveDots: 0,
+        waveR: 0.14,
+        waveG: 0.9,
+        waveB: 0.64,
+        waveA: 0.78,
+        waveScale: 1.1,
+        waveThick: 2.8,
+        waveX: 0.54,
+        waveY: 0.46,
+        waveMystery: -0.1,
+        waveAdditive: 0,
+        waveModAlphaByVolume: 0,
+        echoZoom: 1.04,
+        echoAlpha: 0.22,
+        echoOrient: 0,
+        gamma: 1.16,
+        shader: 0.55,
+        invert: 0,
+        brighten: 0,
+        darken: 0,
+        solarize: 0,
+        perFrame: function (s, t) {
+            var b = (t.bass_att < 3.0 ? t.bass_att : 3.0) - 1.0;
+            var tr = (t.treb < 3.0 ? t.treb : 3.0) - 1.0;
+            var bp = b > 0 ? b : 0;
+            var tp = tr > 0 ? tr : 0;
+            s.zoom = 1.014 + 0.022 * bp;
+            s.rot = 0.012 + 0.016 * Math.sin(t.time * 0.35);
+            s.waveScale = 1.05 + 0.3 * bp;
+            s.waveX = 0.54 + 0.04 * Math.cos(t.time * 0.5);
+            s.waveY = 0.46 + 0.04 * Math.sin(t.time * 0.4);
+            s.waveMystery = -0.1 + 0.1 * Math.sin(t.time * 0.65);
+            s.waveThick = 2.6 + 1.2 * tp;
+            s.waveR = 0.12 + 0.32 * (tp < 1.5 ? tp : 1.5);
+        }
+    },
+
+    // 20. An indigo vortex that reverses its swirl direction after strong beats
+    {
+        name: "Indigo maelstrom",
+        decay: 0.945,
+        zoom: 1.032,
+        zoomExp: 1.4,
+        rot: 0.02,
+        swirl: 0.14,
+        fold: 0,
+        ripple: 0.0,
+        rippleFreq: 16.0,
+        rippleSpeed: 3.0,
+        warp: 0.45,
+        warpSpeed: 0.8,
+        warpScale: 1.4,
+        dx: 0.0,
+        dy: 0.0,
+        cx: 0.5,
+        cy: 0.5,
+        sx: 1.0,
+        sy: 1.0,
+        wrap: 0,
+        obSize: 0.0,
+        obR: 0.0,
+        obG: 0.0,
+        obB: 0.0,
+        obA: 0.0,
+        ibSize: 0.0,
+        ibR: 0.0,
+        ibG: 0.0,
+        ibB: 0.0,
+        ibA: 0.0,
+        waveMode: 9,
+        waveDots: 0,
+        waveR: 0.38,
+        waveG: 0.28,
+        waveB: 1.0,
+        waveA: 0.72,
+        waveScale: 1.18,
+        waveThick: 2.8,
+        waveX: 0.5,
+        waveY: 0.5,
+        waveMystery: 0.05,
+        waveAdditive: 0,
+        waveModAlphaByVolume: 0,
+        echoZoom: 1.04,
+        echoAlpha: 0.2,
+        echoOrient: 0,
+        gamma: 1.12,
+        shader: 0.65,
+        invert: 0,
+        brighten: 0,
+        darken: 0,
+        solarize: 0,
+        init: function (q) {
+            q.dir = 1;
+            q.spin = 0.14;
+            q.charge = 0;
+        },
+        perFrame: function (s, t, q) {
+            var bp = Math.max(0, Math.min(3.0, t.bass_att) - 1.0);
+            var tp = Math.max(0, Math.min(3.0, t.treb) - 1.0);
+            var step = 30 / Math.max(15, t.fps);
+            q.charge += Math.max(0, t.bass - 1.35) * step;
+            if (q.charge > 6.5) {
+                q.dir = -q.dir;
+                q.charge = 0;
+            }
+            var targetSpin = q.dir * (0.14 + 0.08 * bp);
+            q.spin += (targetSpin - q.spin) * (1 - Math.pow(0.92, step));
+            s.swirl = q.spin;
+            s.rot = 0.2 * q.spin;
+            s.zoom = 1.028 + 0.03 * bp;
+            s.waveScale = 1.15 + 0.32 * bp;
+            s.waveThick = 2.6 + 1.2 * tp;
+            s.waveG = 0.24 + 0.42 * Math.min(1.5, tp);
+        }
+    },
+
+    // 21. Coral dual-channel lines with concentric radial ripples
+    {
+        name: "Coral tremor",
+        decay: 0.965,
+        zoom: 1.015,
+        zoomExp: 1.1,
+        rot: 0.008,
+        swirl: 0.0,
+        fold: 0,
+        ripple: 0.055,
+        rippleFreq: 22.0,
+        rippleSpeed: 5.5,
+        warp: 0.35,
+        warpSpeed: 0.65,
+        warpScale: 1.5,
+        dx: 0.0,
+        dy: 0.0,
+        cx: 0.5,
+        cy: 0.5,
+        sx: 1.0,
+        sy: 1.0,
+        wrap: 1,
+        obSize: 0.0,
+        obR: 0.0,
+        obG: 0.0,
+        obB: 0.0,
+        obA: 0.0,
+        ibSize: 0.0,
+        ibR: 0.0,
+        ibG: 0.0,
+        ibB: 0.0,
+        ibA: 0.0,
+        waveMode: 7,
+        waveDots: 0,
+        waveR: 1.0,
+        waveG: 0.42,
+        waveB: 0.34,
+        waveA: 0.82,
+        waveScale: 1.25,
+        waveThick: 3.0,
+        waveX: 0.5,
+        waveY: 0.48,
+        waveMystery: 0.0,
+        waveAdditive: 0,
+        waveModAlphaByVolume: 0,
+        echoZoom: 1.04,
+        echoAlpha: 0.24,
+        echoOrient: 2,
+        gamma: 1.18,
+        shader: 0.5,
+        invert: 0,
+        brighten: 0,
+        darken: 0,
+        solarize: 0,
+        perFrame: function (s, t) {
+            var b = (t.bass_att < 3.0 ? t.bass_att : 3.0) - 1.0;
+            var tr = (t.treb < 3.0 ? t.treb : 3.0) - 1.0;
+            var bp = b > 0 ? b : 0;
+            var tp = tr > 0 ? tr : 0;
+            s.zoom = 1.012 + 0.02 * bp;
+            s.ripple = 0.045 + 0.04 * bp;
+            s.rot = 0.01 * Math.sin(t.time * 0.3);
+            s.waveMystery = 0.38 * Math.sin(t.time * 0.25);
+            s.waveY = 0.42 + 0.14 * bp;
+            s.waveScale = 1.2 + 0.35 * bp;
+            s.waveThick = 2.8 + 1.4 * tp;
+            s.waveB = 0.32 + 0.34 * (tp < 1.5 ? tp : 1.5);
+        }
     }
 ];
