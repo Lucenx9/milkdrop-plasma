@@ -1,4 +1,5 @@
 #include "presetinstaller.h"
+#include "presetcollection.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -63,6 +64,69 @@ QUrl PresetInstaller::library() const
 {
     const auto data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
     return QUrl::fromLocalFile(QDir(data).filePath(QStringLiteral("milkdrop-plasma/presets")));
+}
+
+QVariantMap PresetInstaller::presetLocation(const QString &key) const
+{
+    if (!key.startsWith(QStringLiteral("file:"))) {
+        return {};
+    }
+    const auto relative = key.sliced(5);
+    if (QDir::isAbsolutePath(relative) || relative != QDir::cleanPath(relative)) {
+        return {};
+    }
+    const QDir root(library().toLocalFile());
+    const QFileInfo file(root.filePath(relative));
+    const auto canonicalRoot = QFileInfo(root.path()).canonicalFilePath();
+    if (canonicalRoot.isEmpty() || !file.isFile()) {
+        return {};
+    }
+    if (!file.canonicalFilePath().startsWith(canonicalRoot + u'/')) {
+        return {};
+    }
+    const auto separator = relative.indexOf(u'/');
+    const auto folder = separator < 0 ? root.path() : root.filePath(relative.first(separator));
+    return {
+        {QStringLiteral("folder"), QUrl::fromLocalFile(folder)},
+        {QStringLiteral("file"), file.filePath()},
+        {QStringLiteral("title"), file.completeBaseName()},
+    };
+}
+
+QString PresetInstaller::presetKey(const QString &file) const
+{
+    const auto root = library().toLocalFile() + u'/';
+    return file.startsWith(root) ? QStringLiteral("file:") + file.sliced(root.size()) : QString{};
+}
+
+QUrl PresetInstaller::collectionFolder(const QString &name) const
+{
+    return QUrl::fromLocalFile(PresetCollection::packFolder(QDir(library().toLocalFile()), name));
+}
+
+QString PresetInstaller::libraryRelativePath(const QUrl &folder) const
+{
+    const auto root = library().toLocalFile() + u'/';
+    const auto path = QDir::cleanPath(folder.toLocalFile());
+    return path.startsWith(root) ? path.sliced(root.size()) : QString{};
+}
+
+bool PresetInstaller::selectRotation(const QUrl &folder, const QStringList &packs)
+{
+    if (packs.isEmpty()) {
+        emit rotationRequested(folder, {});
+        return true;
+    }
+    if (folder != library()) {
+        return false;
+    }
+    auto available = packs;
+    available.removeIf([this](const QString &name) { return collectionFolder(name).isEmpty(); });
+    if (available.isEmpty()) {
+        return false;
+    }
+    emit rotationRequested(folder, available);
+    return true;
 }
 
 bool PresetInstaller::busy() const

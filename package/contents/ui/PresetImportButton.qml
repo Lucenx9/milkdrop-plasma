@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls as QQC2
-import QtQuick.Dialogs
 
 QQC2.Button {
     id: button
@@ -20,12 +19,6 @@ QQC2.Button {
     QQC2.ToolTip.visible: hovered
     QQC2.ToolTip.text: notice || text
 
-    FolderDialog {
-        id: folderPicker
-        title: i18n("Choose a Preset Folder")
-        onAccepted: button.controller.importFolder(selectedFolder)
-    }
-
     QQC2.Menu {
         id: choices
         y: button.height
@@ -35,7 +28,7 @@ QQC2.Button {
         QQC2.MenuItem {
             text: i18n("Import Folder…")
             enabled: !choices.busy
-            onTriggered: folderPicker.open()
+            onTriggered: button.installer.chooseFolder()
         }
         QQC2.MenuItem {
             text: i18n("Use All Imported Presets")

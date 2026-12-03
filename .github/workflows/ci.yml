@@ -40,7 +40,7 @@ jobs:
       - name: Build the plugin and compile the shaders
         run: cmake --build build --parallel
 
-      - name: Run the DSP test
+      - name: Run the tests
         run: ctest --test-dir build --output-on-failure
 
       - name: Install to a staging directory

@@ -181,7 +181,8 @@ During a blend, the two presets use separate objects.
 
 The settings store the folder URL in `presetFolder`.
 The widget reads the preset names in a background thread. It loads the contents of the selected file on demand.
-The widget stores the last imported preset by its path relative to the selected folder.
+The widget stores the last imported preset by its path relative to the library.
+It can also read a saved path relative to the selected folder.
 
 The panel, popup, and full screen use `WidgetVisualizer.qml`.
 For an imported preset, the active view starts the installed `milkdrop-preset-renderer` process.
@@ -198,6 +199,15 @@ The import process writes the files into a temporary directory. It renames that 
 The widget uses a lock to permit one import at a time in the library.
 When an import starts, the widget removes temporary directories from earlier imports.
 
+The popup creates the preset list only when it opens. The list reads and filters file names in background threads.
+Search includes installed collections and built-in presets. Folder browsing follows the folder structure of each collection.
+Each widget stores its favorite preset keys. A key uses a library-relative file path or a built-in preset name.
+When the user selects a favorite from the Favorites list, preset changes use the available favorites.
+When the user selects another preset, preset changes use that preset's collection.
+The widget can also use several collections for preset changes. The catalog scans only the selected collections in this mode.
+The popup and settings use the same rotation. The settings page sends collection changes through the preset installer.
+The reduced flashing light setting makes imported presets unavailable in the list and in the rotation.
+
 Lactea supports `.milk` and `.milk2` files. It uses a substitute for protected MilkDrop 3 shaders. [Lactea compatibility](https://github.com/M0Rf30/lactea/blob/v0.2.3/docs/md3.md)
 
 ## Interface 4: panel, popup and settings
@@ -209,7 +219,8 @@ Lactea supports `.milk` and `.milk2` files. It uses a substitute for protected M
 - **No sound**: after 2 s with no sound, `main.qml` sets `quiet`. All views then use the synthetic audio.
   Therefore, the frame does not become black. When the sound starts again, the views use the analyzer immediately.
 - **Popup**: the `Visualizer` fills the popup. The controls show when the pointer is on the popup.
-- **Keys**: Space next, Backspace previous, H hard cut, R random, L lock, F full screen, Esc close the full screen.
+- **Keys**: Space next, Backspace previous, H hard cut, R random, L lock, F full screen, P open the preset list, Esc close.
+- **Preset list**: automatic changes and hard cuts stop while the list is open.
 - **Settings**: time between presets (16 s plus a random 0–10 s, as in MilkDrop), blend time (2.7 s),
   random order (on), hard cuts on loud beats (on) and reduce flashing light (off).
   Other settings are lock (off), panel quality, panel size and audio sensitivity.

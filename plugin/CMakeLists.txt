@@ -5,6 +5,7 @@ qt_add_qml_module(milkdropaudio
     PLUGIN_TARGET milkdropaudio
     SOURCES audioanalyzer.cpp audioanalyzer.h audiodsp.cpp audiodsp.h
             importedview.cpp importedview.h presetcollection.cpp presetcollection.h
+            presetbrowser.cpp presetbrowser.h
             presetinstaller.cpp presetinstaller.h)
 target_link_libraries(milkdropaudio PRIVATE PkgConfig::PipeWire Qt6::Quick Qt6::Concurrent Qt6::Network)
 target_include_directories(milkdropaudio PRIVATE "${PROJECT_SOURCE_DIR}/renderer")
