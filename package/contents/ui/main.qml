@@ -20,6 +20,7 @@ PlasmoidItem {
     property int favoriteRevision: 0
     readonly property var catalog: catalogLoader.item
     readonly property var presetInstaller: installerLoader.item
+    readonly property var updater: updateLoader.item?.controller
     readonly property var installer: presetInstaller?.controller ?? null
     readonly property var favoriteEntries: cfg.playFavorites
         ? resolveFavorites(cfg.favoritePresets, favoriteRevision) : []
@@ -89,6 +90,17 @@ PlasmoidItem {
             text: i18n("Full screen")
             icon.name: "view-fullscreen"
             onTriggered: root.fullscreen = true
+        },
+        PlasmaCore.Action {
+            text: i18n("Automatic updates")
+            icon.name: "system-software-update"
+            visible: !!root.updater
+            checkable: true
+            checked: root.updater?.enabled ?? false
+            onTriggered: {
+                if (root.updater)
+                    root.updater.enabled = checked
+            }
         }
     ]
 
@@ -278,6 +290,12 @@ PlasmoidItem {
         id: installerLoader
         active: root.analyzer !== null
         source: "PresetInstaller.qml"
+    }
+
+    Loader {
+        id: updateLoader
+        active: root.analyzer !== null
+        source: "WidgetUpdate.qml"
     }
 
     Connections {
