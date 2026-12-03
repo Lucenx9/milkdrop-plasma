@@ -33,9 +33,9 @@ void expect(bool success, const char *message)
 void selectsOnlyNewCompatibleReleases()
 {
     const auto download = QStringLiteral(
-        "https://github.com/Lucenx9/milkdrop-plasma/releases/download/v1.10.0/milkdrop-plasma-debian-13-x86_64.tar.gz");
+        "https://github.com/Lucenx9/milkdrop-plasma/releases/download/v1.10.0/milkdrop-plasma-x86_64.tar.gz");
     QJsonObject asset{
-        {QStringLiteral("name"), QStringLiteral("milkdrop-plasma-debian-13-x86_64.tar.gz")},
+        {QStringLiteral("name"), QStringLiteral("milkdrop-plasma-x86_64.tar.gz")},
         {QStringLiteral("state"), QStringLiteral("uploaded")},
         {QStringLiteral("size"), 100},
         {QStringLiteral("browser_download_url"), download},

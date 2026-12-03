@@ -11,7 +11,7 @@ namespace WidgetUpdate
 {
 namespace
 {
-constexpr auto ArchiveName = "milkdrop-plasma-debian-13-x86_64.tar.gz";
+constexpr auto ArchiveName = "milkdrop-plasma-x86_64.tar.gz";
 constexpr qint64 MaxAssetBytes = 128 * 1024 * 1024;
 
 QVersionNumber stableVersion(const QString &text)
