@@ -1,0 +1,11 @@
+name: Feature request
+description: Ask for a new function or preset.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: request
+    attributes:
+      label: Request
+      description: Describe the function. Explain why it is useful. If it comes from MilkDrop, name the MilkDrop function.
+    validations:
+      required: true
