@@ -35,8 +35,10 @@ This document uses ASD-STE100 Simplified Technical English.
 
 ![The popup with its controls](assets/popup.png)
 
-## Install on Debian 13 for x86-64
+## Install on x86-64 with Plasma 6
 
+The same installer supports Debian 13, Fedora KDE 44, Kubuntu 26.04 LTS and current Arch Linux on x86-64.
+The file name identifies Debian 13 as the build system.
 The package includes the audio plugin, shaders and preset renderer for KDE Plasma 6.
 You can install it from the panel without Git, a compiler or administrator access.
 The widget uses PipeWire for audio and a GPU driver for the visuals. Imported presets require Vulkan.
@@ -115,7 +117,14 @@ plasmashell --replace &
 ## Automatic updates
 
 The complete widget checks GitHub Releases once a day while Plasma runs.
-Automatic updates are on by default on Debian 13 for x86-64.
+Automatic updates are on by default for user installations on the systems listed above.
+If you installed version 0.1.0 outside Debian, upgrade once from the download directory to enable automatic updates.
+
+```sh
+kpackagetool6 --type Plasma/Applet --upgrade ./milkdrop-plasma-debian-13-x86_64.plasmoid
+```
+
+Plasma loads the upgraded widget at the next login.
 If the network or GitHub server reports an error, the widget can try again after one hour.
 When GitHub has a newer stable release, the widget downloads and checks the compatible package.
 Plasma uses the new version after a normal restart. The widget keeps your settings and preset collections.

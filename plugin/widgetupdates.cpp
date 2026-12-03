@@ -36,9 +36,11 @@ QNetworkRequest requestFor(const QUrl &url)
 
 bool supportedPlatform()
 {
-    return QSysInfo::productType() == QStringLiteral("debian")
-        && QSysInfo::productVersion() == QStringLiteral("13")
-        && QSysInfo::currentCpuArchitecture() == QStringLiteral("x86_64");
+    static const QStringList releases{QStringLiteral("debian-13"), QStringLiteral("fedora-44"),
+                                      QStringLiteral("ubuntu-26.04"), QStringLiteral("arch")};
+    const auto system = QSysInfo::productType();
+    const auto release = system == QStringLiteral("arch") ? system : system + u'-' + QSysInfo::productVersion();
+    return QSysInfo::buildCpuArchitecture() == QStringLiteral("x86_64") && releases.contains(release);
 }
 
 bool userPackage(const QFileInfo &installed, const QString &source)

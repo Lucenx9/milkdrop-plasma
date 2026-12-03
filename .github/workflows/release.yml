@@ -142,9 +142,70 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Upload the installed package test
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-test
+          path: build/tests/release_package_test
+          if-no-files-found: error
+          retention-days: 1
+
+  compatibility:
+    name: Test the installer on ${{ matrix.image }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:13", "ubuntu:26.04", "fedora:44", "archlinux:base"]
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install the desktop libraries and software Vulkan driver
+        env:
+          IMAGE: ${{ matrix.image }}
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          case "$IMAGE" in
+            debian:*|ubuntu:*)
+              apt-get update
+              apt-get install -y --no-install-recommends kpackagetool6 plasma-desktoptheme qml6-module-qtquick \
+                qml6-module-qtqml-workerscript libpipewire-0.3-0t64 libarchive13t64 libvulkan1 mesa-vulkan-drivers
+              ;;
+            fedora:*)
+              dnf -y --setopt=install_weak_deps=False install kf6-kpackage libplasma qt6-qtdeclarative \
+                pipewire-libs libarchive mesa-vulkan-drivers vulkan-loader
+              ;;
+            archlinux:*)
+              pacman -Syu --noconfirm --needed kpackage libplasma qt6-declarative libpipewire libarchive vulkan-swrast
+              ;;
+          esac
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-asset
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-test
+          path: tests
+
+      - name: Install the widget, load the plugins and render a preset
+        env:
+          PIPEWIRE_REMOTE: offline-package-test
+          QT_FORCE_STDERR_LOGGING: 1
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/widget-data"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/widget-config"
+          XDG_RUNTIME_DIR=$(mktemp -d)
+          export XDG_RUNTIME_DIR
+          kpackagetool6 --type Plasma/Applet --install "$PWD/dist/$PACKAGE_NAME.plasmoid"
+          chmod +x tests/release_package_test
+          tests/release_package_test
+
   publish:
     name: Publish release
-    needs: build
+    needs: [build, compatibility]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -201,7 +262,7 @@ jobs:
               --draft \
               --verify-tag \
               --title "$RELEASE_TAG" \
-              --notes 'On Debian 13 for x86-64, download the .plasmoid file. Open **Add Widgets** → **Get New…** → **Install Widget From Local File**.' \
+              --notes 'For Debian 13, Fedora KDE 44, Kubuntu 26.04 and Arch Linux on x86-64, download the .plasmoid file. Open **Add Widgets** → **Get New…** → **Install Widget From Local File**.' \
               --generate-notes
           fi
 
