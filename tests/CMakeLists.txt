@@ -20,3 +20,8 @@ if(MILKDROP_IMPORT_PRESETS)
     target_link_libraries(widget_update_test PRIVATE Qt6::Core Qt6::Qml Qt6::Network Qt6::Concurrent LibArchive::LibArchive)
     add_test(NAME widget_update COMMAND widget_update_test)
 endif()
+
+add_executable(frame_protocol_test frame_protocol_test.cpp)
+target_include_directories(frame_protocol_test PRIVATE ../renderer)
+target_link_libraries(frame_protocol_test PRIVATE Qt6::Core)
+add_test(NAME frame_protocol COMMAND frame_protocol_test)
