@@ -25,10 +25,10 @@ var fallbacks = [
     { name: "Opal Current", zoom: 1.014, rot: 0.012, warp: 0.75, decay: 0.982,
       waveR: 0.1, waveG: 0.85, waveB: 1, gamma: 1.25, waveMystery: 0.05, shader: 0.6,
       perFrame: function(s, t) { s.waveG = 0.55 + 0.4 * Math.sin(t.time * 1.8); } },
-    { name: "Afterimage", waveMode: 3, zoom: 1.018, rot: -0.016, dy: -0.004,
+    { name: "Afterimage", waveMode: 4, zoom: 1.018, rot: -0.016, dy: -0.004,
       decay: 0.984, warp: 1.2, waveR: 1, waveG: 0.26, waveB: 0.52,
       echoZoom: 1.13, echoAlpha: 0.23, echoOrient: 2 },
-    { name: "Ion Crown", waveMode: 5, rot: 0.017, zoom: 0.985, warp: 0.6,
+    { name: "Ion Crown", waveMode: 9, rot: 0.017, zoom: 0.985, warp: 0.6,
       decay: 0.977, waveR: 1, waveG: 0.73, waveB: 0.18, gamma: 1.25,
       perFrame: function(s, t) { s.waveG = 0.55 + 0.35 * Math.sin(t.time * 2.2); } }
 ]
