@@ -55,7 +55,7 @@ To install from a terminal, run this command in the download directory.
 kpackagetool6 --type Plasma/Applet --install ./milkdrop-plasma-x86_64.plasmoid
 ```
 
-The widget uses the `.tar.gz` file from the same release for automatic updates.
+The widget downloads its update archive automatically. For manual installation, use the `.plasmoid` file.
 For other Linux distributions or CPU architectures, build the widget from source.
 
 ## Build from source
