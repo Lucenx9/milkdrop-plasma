@@ -51,13 +51,15 @@ MouseArea {
     }
 
     // Round corners, as on the other panel items. Therefore, the item looks like a part of the panel.
+    // The built-in engine rounds its own corners. Only an imported preset needs the mask layer.
     Item {
+        id: wrapper
         anchors.fill: parent
         // A stopped item (popup or full screen open, or silence) is invisible, so it shows no frozen frame.
         // It keeps its size, so a click still opens the popup.
         opacity: compact.active ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
-        layer.enabled: true
+        layer.enabled: opacity > 0 && root.useImported && !compactVis.importFailed
         layer.effect: MultiEffect {
             maskEnabled: true
             maskSource: mask
@@ -68,11 +70,16 @@ MouseArea {
         Rectangle {
             anchors.fill: parent
             color: "black"
+            radius: Kirigami.Units.cornerRadius
         }
 
         WidgetVisualizer {
+            id: compactVis
             anchors.fill: parent
             renderScale: root.cfg.panelQuality
+            // A small panel item needs no more than 30 fps, also on a fast screen.
+            maxFps: root.cfg.maxFps > 0 ? Math.min(30, root.cfg.maxFps) : 30
+            cornerRadius: Kirigami.Units.cornerRadius
             running: compact.active
         }
     }
@@ -80,7 +87,7 @@ MouseArea {
     Item {
         id: mask
         anchors.fill: parent
-        layer.enabled: true
+        layer.enabled: wrapper.layer.enabled
         visible: false
 
         Rectangle {

@@ -46,6 +46,7 @@ Item {
         id: vis
         anchors.fill: parent
         running: root.expanded && !root.fullscreen
+        maxFps: root.cfg.maxFps
     }
 
     HoverHandler { id: hover }

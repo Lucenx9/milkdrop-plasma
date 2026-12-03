@@ -122,6 +122,9 @@ function wipe() {
 }
 
 function cornerTint(i, time, seed, amount) {
+    // With no hue shader, the tint is white. Then the sin calls are not necessary.
+    if (!(amount > 0))
+        return Qt.vector3d(1, 1, 1)
     var r = 0.6 + 0.3 * Math.sin(time * 30 * 0.0143 + 3 + i * 21 + seed.x)
     var g = 0.6 + 0.3 * Math.sin(time * 30 * 0.0107 + 1 + i * 13 + seed.y)
     var b = 0.6 + 0.3 * Math.sin(time * 30 * 0.0129 + 6 + i * 9 + seed.z)

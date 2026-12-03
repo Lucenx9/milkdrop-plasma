@@ -6,6 +6,8 @@ Canvas {
     width: 33
     height: 33
     smooth: true
+    // Canvas.painted occurs only for a new texture. This signal occurs after each paint, before the next sync.
+    signal drawn()
     onPaint: {
         const size = 33, last = size - 1
         const grid = new Float32Array(size * size)
@@ -39,12 +41,17 @@ Canvas {
         let lo = Infinity, hi = -Infinity
         for (const value of grid) { lo = Math.min(lo, value); hi = Math.max(hi, value) }
         const ctx = getContext("2d")
-        for (let y = 0; y < size; ++y) {
-            for (let x = 0; x < size; ++x) {
-                const v = (at(x, y) - lo) / Math.max(0.001, hi - lo)
-                ctx.fillStyle = Qt.rgba(v, v, v, 1)
-                ctx.fillRect(x, y, 1, 1)
-            }
+        const image = ctx.createImageData(size, size)
+        const pixels = image.data
+        const scale = 255 / Math.max(0.001, hi - lo)
+        for (let i = 0; i < grid.length; ++i) {
+            const v = Math.round((grid[i] - lo) * scale)
+            pixels[i * 4] = v
+            pixels[i * 4 + 1] = v
+            pixels[i * 4 + 2] = v
+            pixels[i * 4 + 3] = 255
         }
+        ctx.putImageData(image, 0, 0)
+        drawn()
     }
 }

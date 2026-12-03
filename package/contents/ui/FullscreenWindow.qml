@@ -25,6 +25,7 @@ Window {
         id: vis
         anchors.fill: parent
         running: win.visible && win.visibility !== Window.Minimized
+        maxFps: root.cfg.maxFps
     }
 
     PC3.Label {
