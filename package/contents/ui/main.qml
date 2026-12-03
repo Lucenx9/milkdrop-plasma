@@ -17,11 +17,12 @@ PlasmoidItem {
     property var pendingImport: null
     readonly property bool browsingPresets: expanded && !fullscreen && (fullRepresentationItem?.browsingPresets ?? false)
     property int libraryRevision: 0
+    property int favoriteRevision: 0
     readonly property var catalog: catalogLoader.item
     readonly property var presetInstaller: installerLoader.item
     readonly property var installer: presetInstaller?.controller ?? null
     readonly property var favoriteEntries: cfg.playFavorites
-        ? Array.from(cfg.favoritePresets).map(resolvePreset).filter(entry => entry !== null) : []
+        ? resolveFavorites(cfg.favoritePresets, favoriteRevision) : []
     readonly property bool useFavorites: favoriteEntries.length > 0
     readonly property int favoriteIndex: Math.max(0, favoriteEntries.findIndex(entry => entry.key === cfg.lastFavorite))
     readonly property var favorite: useFavorites ? favoriteEntries[favoriteIndex] : null
@@ -110,40 +111,66 @@ PlasmoidItem {
         return location.file ? Object.assign({ key: key }, location) : null
     }
 
-    function playCollection(folder) {
+    function resolveFavorites(keys, revision) {
+        return Array.from(keys).map(resolvePreset).filter(entry => entry !== null)
+    }
+
+    function retainImportedKey() {
+        if (useImported && !useFavorites && activePresetKey)
+            cfg.lastImportedPreset = activePresetKey
+    }
+
+    function playRotation(folder, packs) {
+        retainImportedKey()
         pendingImport = null
+        setRotationScope(folder, packs)
+        autoTimer.schedule()
+    }
+
+    function setRotationScope(folder, packs) {
+        if (packs.length > 0)
+            cfg.rotationPacks = packs
         cfg.presetFolder = folder.toString()
-        cfg.rotationPacks = []
+        if (packs.length === 0)
+            cfg.rotationPacks = []
         cfg.playFavorites = false
-        autoTimer.schedule()
     }
 
-    function playPacks(packs) {
-        pendingImport = null
-        cfg.playFavorites = false
-        cfg.rotationPacks = packs
-        cfg.presetFolder = installer.library.toString()
-        autoTimer.schedule()
-    }
-
-    function selectPreset(key, favoritesOnly) {
+    function selectPreset(key, favoritesOnly, savedScope = null, blend = userBlend) {
         const entry = resolvePreset(key)
         if (!entry)
             return false
+        if (favoritesOnly && !Array.from(cfg.favoritePresets).includes(key))
+            return false
+        if (!savedScope && activePresetKey !== key)
+            rememberPreset()
         if (favoritesOnly) {
+            const index = favoriteEntries.findIndex(item => item.key === key)
+            if (index >= 0) {
+                return show(index, blend, false)
+            }
+            importedBlend = blend
+            pendingBlend = blend
             cfg.lastFavorite = key
             cfg.playFavorites = true
+            pendingBlend = cfg.blendSeconds
         } else if (entry.file) {
-            importedBlend = userBlend
-            pendingImport = entry
-            cfg.lastImportedPreset = entry.relative
-            cfg.presetFolder = entry.folder.toString()
-            cfg.rotationPacks = []
-            cfg.playFavorites = false
+            const folder = savedScope?.folder ?? entry.folder.toString()
+            const packs = savedScope?.packs ?? []
+            const currentPacks = Array.from(cfg.rotationPacks)
+            const sameCollection = !useFavorites && !catalog?.scanning && cfg.presetFolder === folder
+                && currentPacks.length === packs.length && currentPacks.every((name, i) => name === packs[i])
+            const index = sameCollection ? (catalog?.indexOfFile(entry.file) ?? -1) : -1
+            if (index >= 0)
+                return show(index, blend, false)
+            importedBlend = blend
+            pendingImport = { file: entry.file, title: entry.title, folder: folder, blend: blend }
+            cfg.lastImportedPreset = key
+            setRotationScope(folder, packs)
             selectCatalogPreset()
         } else {
-            playCollection("")
-            show(entry.builtInIndex, userBlend, false)
+            playRotation("", [])
+            return show(entry.builtInIndex, blend, false)
         }
         autoTimer.schedule()
         return true
@@ -152,17 +179,23 @@ PlasmoidItem {
     function selectCatalogPreset() {
         if (!catalog || catalog.scanning || catalog.folder.toString() !== cfg.presetFolder)
             return
-        const saved = catalog.indexOf(cfg.lastImportedPreset)
-        importedBlend = pendingImport ? userBlend : 0
+        const key = cfg.lastImportedPreset
+        const saved = key.startsWith("file:") ? catalog.indexOfFile(installer?.presetLocation(key).file ?? "")
+            : catalog.indexOf(key)
+        importedBlend = pendingImport?.blend ?? 0
         importedIndex = saved < 0 ? catalog.firstVisual() : saved
         pendingImport = null
     }
 
     function show(index, blend, remember) {
         if (index < 0 || index >= presetCount || index === activeIndex)
-            return
+            return true
+        if (useFavorites && !resolvePreset(favoriteEntries[index].key)) {
+            favoriteRevision++
+            return false
+        }
         if (remember)
-            history = history.concat([activeIndex]).slice(-50)
+            rememberPreset()
         if (useFavorites) {
             importedBlend = blend
             pendingBlend = blend
@@ -171,7 +204,7 @@ PlasmoidItem {
         } else if (useImported) {
             importedBlend = blend
             importedIndex = index
-            cfg.lastImportedPreset = catalog.key(index)
+            cfg.lastImportedPreset = installer.presetKey(catalog.file(index)) || catalog.key(index)
         } else {
             pendingBlend = blend
             presetIndex = index
@@ -179,28 +212,56 @@ PlasmoidItem {
             cfg.lastPreset = index
         }
         autoTimer.schedule()
+        return true
+    }
+
+    function rememberPreset() {
+        const key = activePresetKey
+        const relative = useImported && !key ? catalog?.key(importedIndex) : ""
+        if ((!key && !relative) || key === "builtin:")
+            return
+        history = history.concat([{
+            key: key,
+            relative: relative,
+            favorites: useFavorites,
+            folder: cfg.presetFolder,
+            packs: Array.from(cfg.rotationPacks)
+        }]).slice(-50)
     }
 
     function randomOther() {
         return presetCount < 2 ? 0 : (activeIndex + 1 + Math.floor(Math.random() * (presetCount - 1))) % presetCount
     }
 
-    function next(blend) {
+    function navigate(targetIndex, blend, remember) {
         if (presetCount < 2)
             return
-        show(cfg.randomOrder ? randomOther() : (activeIndex + 1) % presetCount, blend, true)
+        if (!show(targetIndex(), blend, remember) && presetCount > 1)
+            show(targetIndex(), blend, remember)
+    }
+
+    function next(blend) {
+        navigate(cfg.randomOrder ? randomOther : () => (activeIndex + 1) % presetCount, blend, true)
+    }
+
+    function randomPreset(blend) {
+        navigate(randomOther, blend, true)
     }
 
     function previous(blend) {
-        if (presetCount < 2)
-            return
-        if (history.length > 0) {
-            const index = history[history.length - 1]
+        while (history.length > 0) {
+            const entry = history[history.length - 1]
             history = history.slice(0, -1)
-            show(index, blend, false)
-        } else {
-            show((activeIndex - 1 + presetCount) % presetCount, blend, false)
+            if (entry.key) {
+                if (entry.key !== activePresetKey && selectPreset(entry.key, entry.favorites, entry, blend))
+                    return
+            } else if (!useFavorites && useImported && entry.folder === cfg.presetFolder) {
+                const index = catalog?.indexOf(entry.relative) ?? -1
+                if (index >= 0 && index !== activeIndex && show(index, blend, false))
+                    return
+            }
         }
+        navigate(() => (activeIndex - 1 + presetCount) % presetCount, blend, false)
     }
 
     Loader {
@@ -223,12 +284,12 @@ PlasmoidItem {
         target: root.installer
         function onInstalled(folder) {
             root.libraryRevision++
-            root.playCollection(folder)
+            root.playRotation(folder, [])
         }
+        function onRotationRequested(folder, packs) { root.playRotation(folder, packs) }
     }
 
-    onHasCollectionChanged: history = []
-    onFavoriteEntriesChanged: history = []
+    onBrowsingPresetsChanged: if (browsingPresets) favoriteRevision++
 
     Connections {
         target: root.catalog
@@ -243,7 +304,7 @@ PlasmoidItem {
         case Qt.Key_Space: next(userBlend); break
         case Qt.Key_Backspace: previous(userBlend); break
         case Qt.Key_H: next(0); break
-        case Qt.Key_R: show(randomOther(), userBlend, true); break
+        case Qt.Key_R: randomPreset(userBlend); break
         case Qt.Key_L: cfg.locked = !cfg.locked; break
         case Qt.Key_F: fullscreen = !fullscreen; break
         case Qt.Key_Escape:
@@ -299,7 +360,7 @@ PlasmoidItem {
         const floor = 2.5
         const halflife = 60
         if (cfg.hardCuts && !cfg.reduceFlashing && !cfg.locked && canAdvance && loudness > cutThreshold * 3) {
-            show(randomOther(), 0, true)
+            randomPreset(0)
             cutThreshold *= 2
         } else {
             cutThreshold = (cutThreshold - floor) * Math.exp(-2 * Math.LN2 * dt / halflife) + floor

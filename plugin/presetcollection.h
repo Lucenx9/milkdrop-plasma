@@ -29,6 +29,7 @@ public:
     Q_INVOKABLE QString file(int index) const;
     Q_INVOKABLE QString key(int index) const { return m_files.value(index); }
     Q_INVOKABLE int indexOf(const QString &key) const { return m_files.indexOf(key); }
+    Q_INVOKABLE int indexOfFile(const QString &file) const;
     Q_INVOKABLE int firstVisual() const;
 
 signals:

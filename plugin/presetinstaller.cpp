@@ -88,7 +88,6 @@ QVariantMap PresetInstaller::presetLocation(const QString &key) const
     const auto folder = separator < 0 ? root.path() : root.filePath(relative.first(separator));
     return {
         {QStringLiteral("folder"), QUrl::fromLocalFile(folder)},
-        {QStringLiteral("relative"), QDir(folder).relativeFilePath(file.filePath())},
         {QStringLiteral("file"), file.filePath()},
         {QStringLiteral("title"), file.completeBaseName()},
     };
@@ -103,6 +102,31 @@ QString PresetInstaller::presetKey(const QString &file) const
 QUrl PresetInstaller::collectionFolder(const QString &name) const
 {
     return QUrl::fromLocalFile(PresetCollection::packFolder(QDir(library().toLocalFile()), name));
+}
+
+QString PresetInstaller::libraryRelativePath(const QUrl &folder) const
+{
+    const auto root = library().toLocalFile() + u'/';
+    const auto path = QDir::cleanPath(folder.toLocalFile());
+    return path.startsWith(root) ? path.sliced(root.size()) : QString{};
+}
+
+bool PresetInstaller::selectRotation(const QUrl &folder, const QStringList &packs)
+{
+    if (packs.isEmpty()) {
+        emit rotationRequested(folder, {});
+        return true;
+    }
+    if (folder != library()) {
+        return false;
+    }
+    auto available = packs;
+    available.removeIf([this](const QString &name) { return collectionFolder(name).isEmpty(); });
+    if (available.isEmpty()) {
+        return false;
+    }
+    emit rotationRequested(folder, available);
+    return true;
 }
 
 bool PresetInstaller::busy() const

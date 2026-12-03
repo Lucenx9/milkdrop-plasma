@@ -32,6 +32,8 @@ public:
     Q_INVOKABLE QVariantMap presetLocation(const QString &key) const;
     Q_INVOKABLE QString presetKey(const QString &file) const;
     Q_INVOKABLE QUrl collectionFolder(const QString &name) const;
+    Q_INVOKABLE QString libraryRelativePath(const QUrl &folder) const;
+    Q_INVOKABLE bool selectRotation(const QUrl &folder, const QStringList &packs);
     Q_INVOKABLE void importFolder(const QUrl &folder);
     Q_INVOKABLE void download(const QString &name, const QUrl &archive, const QUrl &textures);
     Q_INVOKABLE void cancel();
@@ -41,6 +43,7 @@ signals:
     void stateChanged();
     void progressChanged();
     void installed(const QUrl &folder);
+    void rotationRequested(const QUrl &folder, const QStringList &packs);
 
 private:
     bool busy() const;

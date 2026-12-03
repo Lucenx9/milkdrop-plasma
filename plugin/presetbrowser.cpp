@@ -12,6 +12,7 @@ constexpr QLatin1StringView FilePrefix("file:");
 constexpr QLatin1StringView FolderPrefix("folder:");
 constexpr QLatin1StringView BuiltInPrefix("builtin:");
 constexpr QLatin1StringView FavoritesFolder("favorites:");
+constexpr QLatin1StringView CollectionsFolder("collections:");
 enum Role { Key = Qt::UserRole + 1, Title, Location };
 
 QStringView titleOf(QStringView file)
@@ -193,6 +194,11 @@ void PresetBrowser::updateRows()
 
 QStringList PresetBrowser::rowsFor(const QStringList &files, const View &view)
 {
+    if (view.folder == CollectionsFolder) {
+        auto rows = folderRows(files, {});
+        rows.removeIf([](const QString &row) { return !row.startsWith(FolderPrefix); });
+        return rows;
+    }
     const auto words = view.query.split(u' ', Qt::SkipEmptyParts);
     if (view.folder == FavoritesFolder) {
         return favoriteRows(files, view.builtIns, view.favorites, words);

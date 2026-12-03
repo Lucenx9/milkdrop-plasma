@@ -96,6 +96,11 @@ QString PresetCollection::file(int index) const
     return selected.isEmpty() ? QString{} : QDir(m_folder.toLocalFile()).filePath(selected);
 }
 
+int PresetCollection::indexOfFile(const QString &file) const
+{
+    return file.isEmpty() ? -1 : indexOf(QDir(m_folder.toLocalFile()).relativeFilePath(file));
+}
+
 int PresetCollection::firstVisual() const
 {
     const auto visual = std::ranges::find_if(m_files, [](const QString &file) {

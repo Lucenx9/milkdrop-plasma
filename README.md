@@ -115,6 +115,8 @@ Open **Presets** from the popup, or push P. Search by name or open a collection 
 Select a result to show it in the visualizer. The widget pauses automatic preset changes while the list is open.
 Select **Play Collection** to use all presets in the open collection.
 Select the checkboxes next to collections to use them together. Then select **Play Collections**.
+You can also select collections on the settings page. The settings page shows the current rotation.
+Select **Play Collections** to use the selected collections immediately.
 Use the arrow keys to select a result. Push Enter to open it.
 Select the star next to a preset to add it to **Favorites**.
 Push Ctrl+D to add or remove the selected result.

@@ -40,7 +40,7 @@ MouseArea {
 
     onClicked: mouse => {
         if (mouse.button === Qt.MiddleButton)
-            root.show(root.randomOther(), 0, true)
+            root.randomPreset(0)
         else
             root.expanded = !root.expanded
     }

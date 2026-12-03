@@ -11,7 +11,7 @@ FocusScope {
     property string folder: ""
     property bool favoritesOnly: false
     property bool selectionFailed: false
-    property var selectedPacks: Array.from(root.cfg.rotationPacks)
+    property var selectedPacks: root.presetInstaller?.availablePacks(root.presetInstaller.configuredPacks) ?? []
     readonly property real panelWidth: surface.width
     readonly property bool searching: search.text.trim() !== ""
     readonly property bool showingCollections: !favoritesOnly && !searching && folder === ""
@@ -19,6 +19,7 @@ FocusScope {
     readonly property bool showImported: !!root.installer && !root.cfg.reduceFlashing
     readonly property string folderLabel: folder === "builtin:" ? i18n("Built-in Presets")
         : folder.slice("folder:".length).split("/").join("  /  ")
+    readonly property bool canPlayFolder: folder === "builtin:" || (folder !== "" && !folder.includes("/"))
 
     function refresh() {
         selectionFailed = false
@@ -36,19 +37,21 @@ FocusScope {
     }
 
     function activate(key) {
-        if (key === "" || browserModel.busy)
-            return
+        if (key === "")
+            return false
         if (key.startsWith("folder:") || key === "builtin:") {
+            selectionFailed = false
             folder = key
             search.clear()
             search.forceActiveFocus()
         } else {
             selectionFailed = !root.selectPreset(key, favoritesOnly)
         }
+        return !selectionFailed
     }
 
     function toggleFavorite(key) {
-        if (key === "" || key === "builtin:" || key.startsWith("folder:") || browserModel.busy)
+        if (key === "" || key === "builtin:" || key.startsWith("folder:"))
             return
         const updated = favorites.includes(key) ? favorites.filter(item => item !== key)
             : favorites.concat(key)
@@ -64,12 +67,12 @@ FocusScope {
 
     function playFolder() {
         const collection = folder === "builtin:" ? ""
-            : root.installer?.collectionFolder(folder.slice("folder:".length).split("/")[0])
+            : root.installer?.collectionFolder(folder.slice("folder:".length))
         if (folder !== "builtin:" && !collection?.toString()) {
             selectionFailed = true
             return
         }
-        root.playCollection(collection)
+        root.playRotation(collection, [])
         dismissed()
     }
 
@@ -90,12 +93,19 @@ FocusScope {
         }
         case Qt.Key_Return:
         case Qt.Key_Enter:
-            activate(browserModel.keyAt(listing.currentIndex))
+            if (!browserModel.busy)
+                activate(browserModel.keyAt(listing.currentIndex))
             break
         case Qt.Key_D:
             if (!(event.modifiers & Qt.ControlModifier))
                 return
-            toggleFavorite(browserModel.keyAt(listing.currentIndex))
+            if (!browserModel.busy)
+                toggleFavorite(browserModel.keyAt(listing.currentIndex))
+            break
+        case Qt.Key_Left:
+            if (!(event.modifiers & Qt.AltModifier))
+                return
+            back()
             break
         default:
             return
@@ -295,8 +305,8 @@ FocusScope {
 
             QQC2.Label {
                 Layout.fillWidth: true
-                visible: picker.selectionFailed
-                text: i18n("Cannot select this preset.")
+                visible: text !== ""
+                text: picker.selectionFailed ? i18n("Cannot select this preset.") : (root.presetInstaller?.notice ?? "")
                 wrapMode: Text.Wrap
             }
 
@@ -305,7 +315,7 @@ FocusScope {
                 PresetImportButton {
                     installer: root.presetInstaller
                     onSelected: folder => {
-                        root.playCollection(folder)
+                        root.playRotation(folder, [])
                         picker.dismissed()
                     }
                 }
@@ -315,10 +325,13 @@ FocusScope {
                     enabled: !browserModel.busy && listing.count > 0
                     text: i18n("Play Favorites")
                     icon.name: "media-playback-start"
-                    onClicked: picker.activate(browserModel.keyAt(listing.currentIndex))
+                    onClicked: {
+                        if (picker.activate(browserModel.keyAt(listing.currentIndex)))
+                            picker.dismissed()
+                    }
                 }
                 QQC2.Button {
-                    visible: !picker.favoritesOnly && !picker.searching && picker.folder !== ""
+                    visible: !picker.favoritesOnly && !picker.searching && picker.canPlayFolder
                     enabled: !browserModel.busy && listing.count > 0
                     text: i18n("Play Collection")
                     icon.name: "media-playback-start"
@@ -330,12 +343,15 @@ FocusScope {
                     text: i18np("Play %1 Collection", "Play %1 Collections", picker.selectedPacks.length)
                     icon.name: "media-playback-start"
                     onClicked: {
-                        root.playPacks(picker.selectedPacks)
-                        picker.dismissed()
+                        picker.selectedPacks = root.presetInstaller.availablePacks(picker.selectedPacks)
+                        if (picker.selectedPacks.length === 0)
+                            return
+                        if (root.installer.selectRotation(root.installer.library, picker.selectedPacks))
+                            picker.dismissed()
                     }
                 }
             }
         }
-        Keys.onEscapePressed: event => picker.browseKey(event)
+        Keys.onPressed: event => picker.browseKey(event)
     }
 }

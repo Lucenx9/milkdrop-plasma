@@ -86,6 +86,13 @@ int main(int argc, char **argv)
     browser.scan({});
     expectRows(browser, {builtinKey});
 
+    QFile rootPreset(library.filePath(QStringLiteral("Loose.milk")));
+    expect(rootPreset.open(QIODevice::WriteOnly), "Cannot create a preset in the library.");
+    rootPreset.close();
+    browser.scan(QUrl::fromLocalFile(library.path()));
+    browser.show(QStringLiteral("collections:"), {}, builtIns, {});
+    expectRows(browser, {QStringLiteral("folder:Crop"), QStringLiteral("folder:Other"), QStringLiteral("folder:Third")});
+
     const auto selected = PresetCollection::scanPacks(library.path(),
         {QStringLiteral("Other"), QStringLiteral("Crop"), QStringLiteral("..")});
     expect(selected == QStringList{QStringLiteral("Crop/Fractal/Blue Echo.milk"),

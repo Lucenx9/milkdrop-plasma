@@ -51,7 +51,7 @@ Item {
     HoverHandler { id: hover }
 
     readonly property string status: {
-        if (root.presetInstaller?.notice)
+        if (!picker.active && root.presetInstaller?.notice)
             return root.presetInstaller.notice
         if (vis.notice !== "")
             return vis.notice
@@ -151,7 +151,7 @@ Item {
                 text: i18n("Random preset")
                 PC3.ToolTip.text: i18n("Random preset (R)")
                 PC3.ToolTip.visible: hovered
-                onClicked: root.show(root.randomOther(), root.userBlend, true)
+                onClicked: root.randomPreset(root.userBlend)
             }
             PC3.ToolButton {
                 id: lockButton
