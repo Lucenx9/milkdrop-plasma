@@ -52,6 +52,9 @@ MouseArea {
     // Round corners, as on the other panel items. Therefore, the item looks like a part of the panel.
     Item {
         anchors.fill: parent
+        // In silence, the item stops and becomes invisible. It stays in the panel, so a click still opens the popup.
+        opacity: root.silent ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
         layer.enabled: true
         layer.effect: MultiEffect {
             maskEnabled: true
@@ -71,15 +74,11 @@ MouseArea {
             renderScale: root.cfg.panelQuality
             presetIndex: root.presetIndex
             blendSeconds: root.pendingBlend
-        idle: root.quiet
-        reduceFlashing: root.cfg.reduceFlashing
+            idle: root.quiet
+            reduceFlashing: root.cfg.reduceFlashing
             running: !root.expanded && !root.fullscreen && !root.silent
             onPresetNamesChanged: root.setPresetNames(presetNames)
             Component.onCompleted: root.setPresetNames(presetNames)
-
-            // In silence, the frame stops. The dim frame shows that the item is stopped, not broken.
-            opacity: root.silent ? 0.55 : 1
-            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
         }
     }
 
