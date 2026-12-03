@@ -19,8 +19,9 @@ permissions: {}
 
 env:
   INSTALLER: milkdrop-plasma-x86_64.plasmoid
-  # Installed widgets look for this exact archive name.
-  UPDATE_ARCHIVE: milkdrop-plasma-debian-13-x86_64.tar.gz
+  UPDATE_ARCHIVE: milkdrop-plasma-x86_64.tar.gz
+  # Versions 0.1.0 and 0.1.1 look for this exact archive name.
+  LEGACY_ARCHIVE: milkdrop-plasma-debian-13-x86_64.tar.gz
 
 defaults:
   run:
@@ -243,8 +244,8 @@ jobs:
           test -s "dist/$UPDATE_ARCHIVE"
 
           has_packages() {
-            jq -e --arg installer "$INSTALLER" --arg archive "$UPDATE_ARCHIVE" \
-              '([$archive, $installer] - [.assets[].name]) == []' >/dev/null
+            jq -e --arg installer "$INSTALLER" --arg archive "$UPDATE_ARCHIVE" --arg legacy "$LEGACY_ARCHIVE" \
+              '([$archive, $installer, $legacy] - [.assets[].name]) == []' >/dev/null
           }
 
           commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)
@@ -259,7 +260,7 @@ jobs:
             is_draft=$(jq -r '.isDraft' <<< "$view_output")
             if [ "$is_draft" = "false" ]; then
               if has_packages <<< "$view_output"; then
-                echo "Release $RELEASE_TAG contains both packages."
+                echo "Release $RELEASE_TAG contains all release files."
                 exit 0
               fi
               echo "Error: a package is missing from release $RELEASE_TAG." >&2
@@ -270,7 +271,7 @@ jobs:
               cat "$error_log" >&2
               exit 1
             fi
-            # A draft accepts both packages before GitHub locks the release.
+            # Add all files before GitHub locks the release.
             gh release create "$RELEASE_TAG" \
               -R "$GITHUB_REPOSITORY" \
               --draft \
@@ -280,7 +281,9 @@ jobs:
               --generate-notes
           fi
 
+          cp "dist/$UPDATE_ARCHIVE" "dist/$LEGACY_ARCHIVE"
           gh release upload "$RELEASE_TAG" "dist/$UPDATE_ARCHIVE" "dist/$INSTALLER" \
+            "dist/$LEGACY_ARCHIVE#Compatibility update for v0.1.0 and v0.1.1" \
             -R "$GITHUB_REPOSITORY" \
             --clobber
 
