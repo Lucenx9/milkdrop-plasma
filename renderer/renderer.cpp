@@ -1,5 +1,6 @@
 #include "renderer.h"
 #include "audiodsp.h"
+#include "presetassets.h"
 
 #include <QDir>
 #include <QFile>
@@ -14,7 +15,6 @@
 namespace
 {
 using namespace FrameProtocol;
-constexpr qsizetype MaximumPresetBytes = 32 * 1024 * 1024;
 
 QString textureFolder(const QString &preset, const QString &collection)
 {
@@ -39,8 +39,8 @@ QByteArray readPreset(const QString &preset)
     if (!file.open(QIODevice::ReadOnly)) {
         return {};
     }
-    auto data = file.read(MaximumPresetBytes + 1);
-    return data.size() <= MaximumPresetBytes ? data : QByteArray{};
+    auto data = file.read(PresetAssets::MaximumPresetBytes + 1);
+    return data.size() <= PresetAssets::MaximumPresetBytes ? data : QByteArray{};
 }
 
 void syntheticAudio(std::vector<float> &samples, qint64 firstSample, int count)

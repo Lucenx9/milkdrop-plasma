@@ -1,4 +1,5 @@
 #include "sceneprofiles.h"
+#include "presetassets.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -39,6 +40,10 @@ QVariantMap readProfile(const QString &path)
         return {};
     }
     const auto header = file.read(ProfileBytes);
+    const auto remaining = file.bytesAvailable();
+    if (header.isEmpty() || remaining > PresetAssets::MaximumPresetBytes - header.size()) {
+        return {};
+    }
     constexpr auto first = "[PRESET1_BEGIN]";
     constexpr auto second = "[PRESET2_BEGIN]";
     const auto start = header.indexOf(first);
@@ -47,11 +52,6 @@ QVariantMap readProfile(const QString &path)
     }
     const auto progress = settings(header.first(start)).value("blending_progress", 1.0).toDouble();
     // The shaders in the first half can extend beyond the initial settings.
-    constexpr qsizetype maxPresetBytes = 32 * 1024 * 1024;
-    const auto remaining = file.bytesAvailable();
-    if (remaining > maxPresetBytes - header.size()) {
-        return {};
-    }
     const auto data = header + file.read(remaining);
     const auto split = data.indexOf(second, start);
     if (split < 0) {

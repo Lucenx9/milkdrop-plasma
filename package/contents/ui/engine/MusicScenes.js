@@ -41,12 +41,18 @@ function observe(model, sound, seconds, minimum) {
         return null
 
     const section = nearest(model.sections, candidate.sound) ?? { sound: candidate.sound, preset: -1 }
-    model.sections = model.sections.filter(previous => previous !== section).slice(-11)
-    model.sections.push(section)
     model.current = section
     model.pending = null
     model.age = 0
     return section
+}
+
+function remember(model, section, index) {
+    section.preset = index
+    if (model.sections[model.sections.length - 1] === section)
+        return
+    model.sections = model.sections.filter(previous => previous !== section).slice(-11)
+    model.sections.push(section)
 }
 
 function clamp(value) {

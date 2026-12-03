@@ -18,6 +18,11 @@ int main(int argc, char **argv)
                         "[PRESET2_BEGIN]\nNAME=Quiet\n[preset00]\nrot=0\nwarp=0\nfDecay=0.99\nwave_r=1\nwave_b=0\n[PRESET2_END]\n")) {
         return 2;
     }
+    QFile largePreset(directory.filePath("large.milk"));
+    if (!writePreset("empty.milk", {}) || !largePreset.open(QIODevice::WriteOnly) || !largePreset.resize(32 * 1024 * 1024 + 1)) {
+        return 2;
+    }
+    largePreset.close();
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("folderPath", directory.path());
     QObject::connect(&engine, &QQmlApplicationEngine::exit, &app, &QCoreApplication::exit);
