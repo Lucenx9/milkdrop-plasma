@@ -27,7 +27,7 @@ Shape {
         if (mode === 2 || mode === 5)
             alpha *= 4 * (0.07 + 0.02 * size)
         if (mode === 3)
-            alpha = 4 * [0.075, 0.15, 0.22, 0.33][size] * 1.3 * audio.treb * audio.treb
+            alpha *= 4 * [0.075, 0.15, 0.22, 0.33][size] * 1.3 * audio.treb * audio.treb
         if (s.waveModAlphaByVolume) {
             const volume = (audio.bass + audio.mid + audio.treb) / 3
             alpha *= (volume - 0.75) / 0.20
