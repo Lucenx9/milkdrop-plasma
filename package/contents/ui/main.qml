@@ -363,7 +363,7 @@ PlasmoidItem {
         function onUpdated() {
             const a = root.analyzer
             const now = Date.now()
-            const dt = root.lastUpdate > 0 ? Math.max(0, Math.min((now - root.lastUpdate) / 1000, 0.25)) : 0
+            const dt = root.lastUpdate > 0 ? Math.max(0, (now - root.lastUpdate) / 1000) : 0
             root.lastUpdate = now
             root.hasSound = a.level > 0.004
             if (root.hasSound) {
@@ -380,11 +380,10 @@ PlasmoidItem {
     function hardCutCheck(loudness, dt) {
         const floor = 2.5
         const halflife = 60
+        cutThreshold = (cutThreshold - floor) * Math.exp(-2 * Math.LN2 * dt / halflife) + floor
         if (cfg.hardCuts && !cfg.reduceFlashing && !cfg.locked && canAdvance && loudness > cutThreshold * 3) {
             randomPreset(0)
             cutThreshold *= 2
-        } else {
-            cutThreshold = (cutThreshold - floor) * Math.exp(-2 * Math.LN2 * dt / halflife) + floor
         }
     }
 
