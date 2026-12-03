@@ -1,0 +1,188 @@
+import QtQuick
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+
+// This item contains the data that the panel, the popup and the full screen use together:
+// the current preset, the preset changes (timer, hard cuts, keys) and the silence state.
+PlasmoidItem {
+    id: root
+
+    readonly property var cfg: Plasmoid.configuration
+    readonly property var analyzer: audioLoader.item // null: the engine uses synthetic audio
+
+    property var presetNames: []
+    property int presetIndex: cfg.lastPreset
+    readonly property string presetName: presetNames[presetIndex] ?? ""
+    // The blend time for the next preset change. The engine reads it when presetIndex changes.
+    property real pendingBlend: cfg.blendSeconds
+    property bool fullscreen: false
+    readonly property string screenName: Screen.name // the screen that shows the widget, for the full screen
+    property bool silent: false
+
+    property var history: []
+    property double lastSound: Date.now()
+    property real cutThreshold: 5.0
+    property double lastUpdate: 0
+
+    readonly property real userBlend: 1.1 // the MilkDrop blend time for changes that the user starts
+
+    Plasmoid.icon: "view-media-visualization"
+    toolTipMainText: Plasmoid.title
+    toolTipSubText: cfg.locked ? i18n("%1 (locked)", presetName) : presetName
+
+    compactRepresentation: CompactRepresentation {}
+    fullRepresentation: FullRepresentation {}
+
+    Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            text: i18n("Next preset")
+            icon.name: "media-skip-forward"
+            onTriggered: root.next(root.userBlend)
+        },
+        PlasmaCore.Action {
+            text: i18n("Lock preset")
+            icon.name: "object-locked"
+            checkable: true
+            checked: root.cfg.locked
+            onTriggered: root.cfg.locked = checked
+        },
+        PlasmaCore.Action {
+            text: i18n("Full screen")
+            icon.name: "view-fullscreen"
+            onTriggered: root.fullscreen = true
+        }
+    ]
+
+    function setPresetNames(names) {
+        if (names.length === 0 || names.length === presetNames.length)
+            return
+        presetNames = names
+        if (presetIndex >= names.length)
+            presetIndex = 0
+    }
+
+    function show(index, blend, remember) {
+        if (presetNames.length === 0 || index === presetIndex)
+            return
+        if (remember)
+            history = history.concat([presetIndex]).slice(-50)
+        pendingBlend = blend
+        presetIndex = index
+        pendingBlend = cfg.blendSeconds
+        cfg.lastPreset = index
+        autoTimer.schedule()
+    }
+
+    function randomOther() {
+        const n = presetNames.length
+        return n < 2 ? 0 : (presetIndex + 1 + Math.floor(Math.random() * (n - 1))) % n
+    }
+
+    function next(blend) {
+        show(cfg.randomOrder ? randomOther() : (presetIndex + 1) % presetNames.length, blend, true)
+    }
+
+    function previous(blend) {
+        if (history.length > 0) {
+            const index = history[history.length - 1]
+            history = history.slice(0, -1)
+            show(index, blend, false)
+        } else {
+            show((presetIndex - 1 + presetNames.length) % presetNames.length, blend, false)
+        }
+    }
+
+    // The popup and the full-screen window use this function. It returns true if it used the key.
+    function handleKey(event) {
+        switch (event.key) {
+        case Qt.Key_Space: next(userBlend); break
+        case Qt.Key_Backspace: previous(userBlend); break
+        case Qt.Key_H: next(0); break
+        case Qt.Key_R: show(randomOther(), userBlend, true); break
+        case Qt.Key_L: cfg.locked = !cfg.locked; break
+        case Qt.Key_F: fullscreen = !fullscreen; break
+        case Qt.Key_Escape:
+            if (!fullscreen)
+                return false
+            fullscreen = false
+            break
+        default:
+            return false
+        }
+        event.accepted = true
+        return true
+    }
+
+    onFullscreenChanged: if (root.fullscreen) root.expanded = false
+    onExpandedChanged: if (root.expanded) root.silent = false
+
+    Loader {
+        id: audioLoader
+        source: "AudioSource.qml"
+        onStatusChanged: if (status === Loader.Error) console.info("milkdrop: audio plugin not found, using synthetic audio")
+    }
+
+    Binding {
+        target: root.analyzer
+        property: "sensitivity"
+        value: root.cfg.sensitivity
+        when: root.analyzer !== null
+    }
+
+    Connections {
+        target: root.analyzer
+        function onUpdated() {
+            const a = root.analyzer
+            const now = Date.now()
+            const dt = root.lastUpdate > 0 ? Math.min((now - root.lastUpdate) / 1000, 0.25) : 0
+            root.lastUpdate = now
+            if (a.level > 0.004) {
+                root.lastSound = now
+                root.silent = false
+            }
+            root.hardCutCheck(a.bass + a.mid + a.treb, dt)
+        }
+    }
+
+    // The MilkDrop hard cut: a beat louder than 3 × the threshold shows a random preset immediately.
+    // Then the threshold doubles and decreases to 2.5 again. MilkDrop uses ln 4 over a 60 s
+    // "half-life". Thus the excess decreases by half every 30 s. This code does the same.
+    function hardCutCheck(loudness, dt) {
+        const floor = 2.5
+        const halflife = 60
+        if (cfg.hardCuts && !cfg.locked && !silent && loudness > cutThreshold * 3) {
+            show(randomOther(), 0, true)
+            cutThreshold *= 2
+        } else {
+            cutThreshold = (cutThreshold - floor) * Math.exp(-2 * Math.LN2 * dt / halflife) + floor
+        }
+    }
+
+    Timer {
+        // In silence, only the panel item stops. The popup and the full screen continue to move.
+        interval: 1000
+        repeat: true
+        running: root.analyzer !== null && !root.expanded && !root.fullscreen
+        onTriggered: root.silent = Date.now() - root.lastSound > 10000
+    }
+
+    Timer {
+        id: autoTimer
+        // MilkDrop waits the set time plus a random 0–10 s. A new random time starts after each change.
+        property real jitter: Math.random() * 10
+        function schedule() {
+            jitter = Math.random() * 10
+            if (running)
+                restart()
+        }
+        interval: (root.cfg.autoAdvance + jitter) * 1000
+        repeat: true
+        running: root.cfg.autoAdvance > 0 && !root.cfg.locked && !root.silent
+        onTriggered: root.next(root.cfg.blendSeconds) // show() starts the timer again
+    }
+
+    Loader {
+        active: root.fullscreen
+        sourceComponent: FullscreenWindow {}
+    }
+}

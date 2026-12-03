@@ -1,0 +1,158 @@
+# Architecture
+
+This document tells how the parts of the widget operate together.
+It is written in ASD-STE100 Simplified Technical English.
+
+## Summary
+
+Milkdrop Plasma is a widget (plasmoid) for the KDE Plasma 6 panel.
+It shows visuals in the style of MilkDrop.
+The visuals move with the audio that the computer plays.
+The widget uses its own GLSL shaders. It does not read `.milk` preset files.
+
+Target system: Plasma 6.3, Qt 6.8 and PipeWire 1.4 (Debian trixie).
+The build system is CMake with Extra CMake Modules (ECM).
+
+```
+system audio ─► AudioAnalyzer (C++, PipeWire sink monitor, FFT)
+                   │ bass/mid/treb, *_att, waveformLeft/Right[], spectrum[]
+                   ▼
+Presets.js ─► Visualizer.qml (warp pass ⇄ recursive feedback ⇄ wave) ─► comp pass ─► screen
+                   ▲
+main.qml ── CompactRepresentation (panel) / FullRepresentation (popup) / FullscreenWindow
+```
+
+## Files
+
+| Path | Part | Function |
+|---|---|---|
+| `CMakeLists.txt`, `plugin/`, `install.sh`, `tests/` | Audio | The C++ QML module, the build, the installation and the test |
+| `package/contents/ui/engine/`, `package/contents/shaders/` | Engine | `Visualizer.qml`, the shaders and the preset runtime |
+| `package/contents/ui/presets/Presets.js` | Presets | The 18 presets |
+| `package/metadata.json`, `package/contents/ui/*.qml`, `package/contents/config/` | Interface | The panel item, the popup, the full screen and the settings |
+
+## Interface 1: `AudioAnalyzer` (C++)
+
+The QML module URI is `io.github.lucenx9.milkdrop.audio`, version 1.0.
+The installation puts the module in the widget package, in `contents/qml/`.
+`AudioSource.qml` imports the module with a relative directory import.
+Thus Plasma does not need an environment variable to find the module.
+
+| Property | Type | Description |
+|---|---|---|
+| `active` | bool, read/write | `true` opens the PipeWire stream. `false` closes the stream and stops all timers. The default is `false`. |
+| `available` | bool, read only | `true` when the stream is connected and receives buffers |
+| `errorString` | string, read only | Empty when there is no error |
+| `bass`, `mid`, `treb` | real, read only | The band energy divided by the long-term average. Refer to `milkdrop-notes.md`. Music gives approximately 1.0. A beat gives more than 1.3. Silence gives 1.0. |
+| `bassAtt`, `midAtt`, `trebAtt` | real, read only | The same values, with more smoothing |
+| `level` | real, read only | The RMS level, from 0 to 1 |
+| `waveformLeft`, `waveformRight` | `QList<qreal>`, read only | 128 samples for each channel, from −1 to 1 |
+| `spectrum` | `QList<qreal>`, read only | 64 bins on a logarithmic scale, from 0 to 1 |
+| `sensitivity` | real, read/write | The input gain. The default is 1.0. |
+
+The signal `updated()` occurs one time for each analysis step, at approximately 60 Hz.
+QML reads the values when this signal occurs.
+
+The audio source is the monitor of the default sink (`stream.capture.sink = true`).
+Thus the widget shows the audio that the computer plays.
+The bands are the same as in MilkDrop: three equal parts of the range from 0 to fs/4.
+At 44.1 kHz, the bands are approximately 0–3.7 kHz, 3.7–7.3 kHz and 7.3–11 kHz.
+The interface uses `level` to find silence.
+
+If the PipeWire connection stops, the analyzer tries to connect again.
+It waits 1 s, 2 s, 4 s and 8 s, and then 10 s between each attempt.
+During the outage, it stops the analysis timer and sends one neutral update.
+
+## Interface 2: `Visualizer.qml` (engine)
+
+Import the engine with `import "engine"` from `contents/ui/`.
+The visualizer fills its parent item.
+
+```qml
+Visualizer {
+    analyzer: audio            // AudioAnalyzer, or null for built-in synthetic audio
+    running: true              // false stops all frame updates and the feedback texture
+    renderScale: 1.0           // multiplier for the internal resolution (the panel uses 0.5)
+    presetIndex: 0             // read/write
+    blendSeconds: 2.7          // the blend time when the preset changes
+    readonly property var presetNames
+    readonly property string presetName
+    function next(hardCut)     // hardCut true = change with no blend
+    function previous(hardCut)
+    function random(hardCut)
+}
+```
+
+Each frame has these steps, as in MilkDrop. Refer to `milkdrop-notes.md` for the equations.
+
+1. The **warp** pass reads the previous frame through a transformation for each pixel.
+   The preset controls the zoom, rotation, warp, translation, center and stretch.
+   The pass multiplies the result by `decay` and draws the borders.
+2. The **wave** layer draws the waveform or the spectrum on top.
+3. A recursive `ShaderEffectSource` keeps the result for the next frame.
+   It uses a half-float texture when possible. This prevents bands of color during the decay.
+4. The **comp** pass draws the feedback texture on the screen.
+   It applies the echo, the gamma, the corner hue shader, solarize, invert, brighten and darken.
+
+A blend between two presets is different for each pixel, as in MilkDrop.
+The warp pass calculates the coordinates of the two presets and mixes them.
+The mix is `clamp(a*progress + c)`, from a random pattern: a linear wipe, noise or a radial wipe.
+Continuous wave and comp parameters change linearly with `progress`.
+Modes and switches change one time, at the middle of the blend.
+If a new soft change occurs during a blend, the engine keeps only the latest request.
+It starts that request when the current blend is complete.
+A hard cut occurs immediately and removes the queued request.
+
+## Interface 3: preset schema (`Presets.js`)
+
+The file starts with `.pragma library` and defines `var presets = [ ... ]`.
+All fields are optional. The engine supplies the default values.
+The names are the same as in MilkDrop, where possible.
+
+```js
+{
+  name: "Short title",
+  // motion (warp pass), for each frame
+  decay: 0.97,           // 0.80..1.0, the multiplier for the previous frame
+  zoom: 1.01,            // more than 1 zooms in
+  zoomExp: 1.0,          // the radial zoom curve; more than 1 is stronger at the edges
+  rot: 0.0,              // radians for each frame
+  warp: 0.0,             // 0..2, the amount of distortion
+  warpSpeed: 1.0, warpScale: 1.0,
+  dx: 0.0, dy: 0.0,      // translation for each frame (UV units)
+  cx: 0.5, cy: 0.5,      // the center of the zoom and the rotation
+  sx: 1.0, sy: 1.0,      // stretch
+  wrap: 1,               // 1 = repeat the previous frame as tiles, 0 = clamp at the edges
+  obSize: 0.0, obR: 0, obG: 0, obB: 0, obA: 0,   // outer border
+  ibSize: 0.0, ibR: 0, ibG: 0, ibB: 0, ibA: 0,   // inner border, inside the outer border
+  // wave
+  waveMode: 0,           // 0 circle, 1 spiral scope, 2 XY scope (left against right),
+                         // 3 horizontal line, 4 spectrum bars, 5 radial spectrum
+  waveR: 1, waveG: 1, waveB: 1, waveA: 0.8,
+  waveScale: 1.0, waveThick: 2.0, waveX: 0.5, waveY: 0.5, waveMystery: 0.0,  // mystery −1..1 changes the shape
+  waveAdditive: 0, waveModAlphaByVolume: 0,
+  // comp pass
+  echoZoom: 1.0, echoAlpha: 0.0, echoOrient: 0,  // 0 none, 1 flip x, 2 flip y, 3 both
+  gamma: 1.0,            // brightness multiplier (the 'gamma' of MilkDrop)
+  shader: 0.0,           // 0..1, the amount of the slow four-corner color tint
+  invert: 0, brighten: 0, darken: 0, solarize: 0,
+  // equation for each frame (optional). Change `s`. Do not change `t`.
+  // t = { time, frame, fps, bass, mid, treb, bass_att, mid_att, treb_att, progress }
+  perFrame: function (s, t) { s.zoom = 1.0 + 0.03 * t.bass_att; }
+}
+```
+
+## Interface 4: panel, popup and settings
+
+- **Panel**: `CompactRepresentation` shows a live `Visualizer` at a lower resolution.
+  Its length is 1, 2 or 3 times the panel thickness. The default is 2.
+  It stops when the popup or the full screen is open.
+  It also stops after 10 s of silence and shows a dim still frame.
+- **Popup**: the `Visualizer` fills the popup. The controls show when the pointer is on the popup.
+- **Keys**: Space next, Backspace previous, H hard cut, R random, L lock, F full screen, Esc close the full screen.
+- **Settings**: time between presets (16 s plus a random 0–10 s, as in MilkDrop), blend time (2.7 s),
+  random order (on), hard cuts on loud beats (on), lock (off), panel quality, panel width, audio sensitivity.
+- **Hard cuts** are the same as in MilkDrop. If `bass + mid + treb` is more than `3 × thresh`,
+  the widget changes to a random preset immediately and multiplies `thresh` by 2.
+  Then `thresh` decreases to 2.5 again with the MilkDrop constant (ln 4 over 60 s).
+  Thus the excess decreases by half every 30 s. `main.qml` contains this logic.

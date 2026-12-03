@@ -1,0 +1,279 @@
+import QtQuick
+import "PresetRuntime.js" as Runtime
+
+Item {
+    id: root
+    anchors.fill: parent
+
+    property var analyzer: null
+    property bool running: true
+    property real renderScale: 1
+    property int presetIndex: 0
+    property real blendSeconds: 2.7
+    readonly property var presetNames: player.bank.map((p, i) => p.name || ("Preset " + (i + 1)))
+    readonly property string presetName: presetNames[player.wrap(presetIndex)] || ""
+
+    function next(hardCut) { player.select(presetIndex + 1, hardCut) }
+    function previous(hardCut) { player.select(presetIndex - 1, hardCut) }
+    function random(hardCut) {
+        const count = player.bank.length
+        player.select(presetIndex + (count > 1 ? 1 + Math.floor(Math.random() * (count - 1)) : 0), hardCut)
+    }
+    onPresetIndexChanged: {
+        if (player.ready)
+            player.select(presetIndex, player.cut)
+    }
+    onAnalyzerChanged: player.readAudio()
+    onRunningChanged: {
+        if (running)
+            player.readAudio()
+    }
+
+    QtObject {
+        id: player
+        readonly property var bank: loadBank()
+        property bool ready: false
+        property bool cut: false
+        property var current: null
+        property var outgoing: null
+        property var queued: null
+        property var targetState: null
+        property var state: Runtime.base({})
+        property var audio: null
+        property real time: 0
+        property int frame: 0
+        property real frameStep: 1
+        property real blendProgress: 1
+        property var oldState: null
+        property vector4d pattern: Qt.vector4d(-1, 1, 1, 0)
+        readonly property vector3d tintSeed: Qt.vector3d(Math.random() * 6.28, Math.random() * 6.28,
+                                                         Math.random() * 6.28)
+
+        function loadBank() {
+            // Load the optional preset pack first. Then show the names to the interface.
+            const component = Qt.createComponent("PresetPack.qml", Component.PreferSynchronous)
+            if (component.status === Component.Ready) {
+                const pack = component.createObject(root)
+                if (pack) {
+                    const presets = pack.presets
+                    pack.destroy()
+                    if (Array.isArray(presets) && presets.length)
+                        return presets
+                }
+            }
+            return Runtime.fallbacks
+        }
+
+        function wrap(index) {
+            return ((index % bank.length) + bank.length) % bank.length
+        }
+
+        function select(index, hardCut) {
+            const target = wrap(index)
+            if (root.presetIndex !== target) {
+                cut = !!hardCut
+                root.presetIndex = target
+                cut = false
+                return
+            }
+            if (!ready)
+                return
+            const duration = hardCut ? 0 : Runtime.bounded(root.blendSeconds, 0, 3600, 0)
+            const sameTarget = current && current.preset === bank[target]
+            if (outgoing && duration > 0) {
+                queued = sameTarget ? null : { index: target, duration: duration }
+                return
+            }
+            queued = null
+            if (!sameTarget || outgoing)
+                startTransition(target, duration)
+        }
+
+        function startTransition(target, duration) {
+            outgoing = duration > 0 ? current : null
+            current = Runtime.enter(bank[target], time, duration)
+            if (outgoing) {
+                pattern = Runtime.wipe()
+                if (pattern.x === 1)
+                    noise.requestPaint()
+            }
+        }
+
+        function readAudio() {
+            const a = root.analyzer
+            if (!a || !root.running) {
+                audio = null
+                return
+            }
+            audio = { bass: a.bass, mid: a.mid, treb: a.treb, bass_att: a.bassAtt,
+                      mid_att: a.midAtt, treb_att: a.trebAtt,
+                      waveformLeft: a.waveformLeft || [], waveformRight: a.waveformRight || [],
+                      spectrum: a.spectrum || [] }
+        }
+
+        function tick(elapsed, smoothElapsed) {
+            if (!ready || !current)
+                return
+            const dt = elapsed > 0 && isFinite(elapsed) ? elapsed : 1 / 60
+            time += dt
+            frame++
+            frameStep = Runtime.bounded(dt * 30, 0.03, 4, 1)
+            const a = audio || Runtime.synthetic(time)
+            const blend = current.duration
+            const t = { time: time, frame: frame, fps: 1 / Math.max(0.001, smoothElapsed || dt),
+                        bass: a.bass, mid: a.mid, treb: a.treb, bass_att: a.bass_att,
+                        mid_att: a.mid_att, treb_att: a.treb_att,
+                        progress: blend > 0 ? Math.min(1, (time - current.start) / blend) : 1 }
+            const fraction = t.progress
+            targetState = Runtime.evaluate(current, Object.freeze(t))
+            if (outgoing && fraction < 1) {
+                const oldTime = Object.assign({}, t, { progress: outgoing.duration > 0
+                    ? Math.min(1, (time - outgoing.start) / outgoing.duration) : 1 })
+                oldState = Runtime.evaluate(outgoing, Object.freeze(oldTime))
+                blendProgress = fraction
+                state = Runtime.mix(oldState, targetState, fraction)
+            } else {
+                outgoing = null
+                oldState = null
+                blendProgress = 1
+                state = targetState
+                if (queued) {
+                    startTransition(queued.index, queued.duration)
+                    queued = null
+                }
+            }
+            wave.draw(state, a, time)
+        }
+    }
+
+    Component.onCompleted: {
+        player.ready = true
+        player.select(presetIndex, true)
+        player.readAudio()
+    }
+
+    Connections {
+        target: root.analyzer
+        enabled: root.running
+        function onUpdated() { player.readAudio() }
+    }
+
+    FrameAnimation {
+        running: root.running
+        onTriggered: player.tick(frameTime, smoothFrameTime)
+    }
+
+    WipeNoise { id: noise }
+
+    ShaderEffectSource {
+        id: noiseSampler
+        sourceItem: noise
+        hideSource: true
+        visible: false
+        live: root.running
+        smooth: true
+    }
+
+    ShaderEffectSource {
+        id: waveSampler
+        sourceItem: player.state.waveAdditive > 0 ? wave : null
+        hideSource: true
+        visible: false
+        live: root.running
+        smooth: true
+        textureSize: feedback.textureSize
+    }
+
+    WarpParameters {
+        id: incoming
+        state: player.targetState || player.state
+        time: player.time
+        step30: player.frameStep
+    }
+
+    WarpParameters {
+        id: previousWarp
+        readonly property var neutral: Runtime.base({})
+        state: player.oldState || neutral
+        time: player.oldState ? player.time : 0
+        step30: player.oldState ? player.frameStep : 1
+    }
+
+    Item {
+        id: scene
+        anchors.fill: parent
+
+        ShaderEffect {
+            anchors.fill: parent
+            readonly property var history: feedback
+            readonly property var waveImage: waveSampler
+            readonly property var noiseMap: noiseSampler
+            readonly property real longSide: Math.max(width, height, 1)
+            readonly property vector4d viewport: Qt.vector4d(Math.max(1, width) / longSide,
+                                                              Math.max(1, height) / longSide,
+                                                              0.5 / feedback.textureSize.width,
+                                                              0.5 / feedback.textureSize.height)
+            readonly property vector4d transition: player.oldState ? player.pattern : Qt.vector4d(-1, 1, 1, 0)
+            readonly property real progress: player.blendProgress
+            readonly property real additive: player.state.waveAdditive
+            readonly property real wrapMode: Math.round(player.state.wrap)
+            readonly property vector4d motion: incoming.motion
+            readonly property vector4d stretch: incoming.stretch
+            readonly property vector4d drift: incoming.drift
+            readonly property vector4d frequency: incoming.frequency
+            readonly property vector3d paint: incoming.paint
+            readonly property vector4d outerColor: incoming.outer
+            readonly property vector4d innerColor: incoming.inner
+            readonly property vector4d oldMotion: previousWarp.motion
+            readonly property vector4d oldStretch: previousWarp.stretch
+            readonly property vector4d oldDrift: previousWarp.drift
+            readonly property vector4d oldFrequency: previousWarp.frequency
+            readonly property vector3d oldPaint: previousWarp.paint
+            readonly property vector4d oldOuterColor: previousWarp.outer
+            readonly property vector4d oldInnerColor: previousWarp.inner
+            blending: false
+            fragmentShader: "../../shaders/warp.frag.qsb"
+        }
+
+        WaveLayer {
+            id: wave
+            anchors.fill: parent
+            state: player.state
+        }
+    }
+
+    ShaderEffectSource {
+        id: feedback
+        anchors.fill: parent
+        sourceItem: scene
+        recursive: true
+        wrapMode: ShaderEffectSource.Repeat
+        live: root.running
+        hideSource: true
+        visible: false
+        smooth: true
+        format: ShaderEffectSource.RGBA16F
+        readonly property real scaleFactor: Runtime.bounded(root.renderScale, 0.1, 2, 1)
+        textureSize: Qt.size(Math.max(1, Math.round(width * scaleFactor)),
+                             Math.max(1, Math.round(height * scaleFactor)))
+    }
+
+    ShaderEffect {
+        anchors.fill: parent
+        readonly property var source: feedback
+        readonly property int orientation: Math.round(player.state.echoOrient)
+        readonly property vector4d echo: Qt.vector4d(1 / player.state.echoZoom, player.state.echoAlpha,
+                                                      orientation & 1 ? -1 : 1, orientation & 2 ? -1 : 1)
+        readonly property real gamma: player.state.gamma
+        readonly property vector2d halfTexel: Qt.vector2d(0.5 / feedback.textureSize.width,
+                                                          0.5 / feedback.textureSize.height)
+        readonly property real tintTime: player.state.shader ? player.time : 0
+        readonly property vector3d topLeft: Runtime.cornerTint(0, tintTime, player.tintSeed, player.state.shader)
+        readonly property vector3d topRight: Runtime.cornerTint(1, tintTime, player.tintSeed, player.state.shader)
+        readonly property vector3d bottomLeft: Runtime.cornerTint(2, tintTime, player.tintSeed, player.state.shader)
+        readonly property vector3d bottomRight: Runtime.cornerTint(3, tintTime, player.tintSeed, player.state.shader)
+        readonly property vector4d effects: Qt.vector4d(player.state.brighten, player.state.darken,
+                                                         player.state.solarize, player.state.invert)
+        fragmentShader: "../../shaders/comp.frag.qsb"
+    }
+}
