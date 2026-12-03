@@ -163,12 +163,10 @@ struct AudioAnalyzer::Capture {
         std::memcpy(static_cast<char *>(output) + tailBytes, ring.data(), (size - tail) * sizeof(AudioDsp::StereoFrame));
     }
 
-    // Copies enough whole windows to include all audio since the last analysis. Zeros fill the start.
+    // The first window overlaps the previous analysis. Zeros fill missing history.
     std::size_t copyWindows(std::span<AudioDsp::StereoFrame> output)
     {
-        constexpr auto windowSize = AudioDsp::WindowSize;
-        const auto newWindows = (std::exchange(pending, 0) + windowSize - 1) / windowSize;
-        const auto frames = std::clamp(newWindows, std::size_t{1}, output.size() / windowSize) * windowSize;
+        const auto frames = AudioDsp::analysisFrames(std::exchange(pending, 0));
         const auto size = std::min(count, frames);
         std::fill_n(output.begin(), frames - size, AudioDsp::StereoFrame{});
         copyNewest(output.data() + frames - size, size);
@@ -194,6 +192,8 @@ struct AudioAnalyzer::Capture {
     {
         pw_thread_loop_lock(loop);
         gain = value;
+        meter = {};
+        loudest = 0;
         pw_thread_loop_unlock(loop);
     }
 
@@ -289,19 +289,22 @@ struct AudioAnalyzer::Capture {
         std::fill_n(ring.begin() + next, tail, AudioDsp::StereoFrame{});
         std::fill_n(ring.begin(), size - tail, AudioDsp::StereoFrame{});
         next = (next + frames) % ring.size();
+        meter.addSilence(frames);
     }
 
     void appendFrames(std::size_t frames, auto read)
     {
-        AudioDsp::LevelMeter meter;
         for (std::size_t i = 0; i < frames; ++i) {
             const auto frame = read(i);
             meter.add(AudioDsp::applyGain(frame, gain));
             ring[next] = frame;
             next = (next + 1) % ring.size();
         }
-        // Each buffer has its own level. Thus, earlier silence cannot hide a short beat, and dither does not wake the analysis.
-        const double level = meter.rms();
+    }
+
+    void updateLevel()
+    {
+        const double level = meter.takePeak();
         loudest = std::max(loudest, level);
         if (notifyOnSound && level > AudioDsp::SilenceThreshold) {
             notifyOnSound = false;
@@ -334,20 +337,16 @@ struct AudioAnalyzer::Capture {
         if (frames == 0) {
             return;
         }
+        const auto now = std::chrono::steady_clock::now();
+        if (now - lastBuffer >= BufferTimeout) {
+            resetCounts();
+        }
         if (data.chunk->flags & SPA_CHUNK_FLAG_EMPTY) {
             appendSilence(frames);
         } else {
             appendSamples(data, stride, frames);
         }
-        markBuffer(frames);
-    }
-
-    void markBuffer(std::size_t frames)
-    {
-        const auto now = std::chrono::steady_clock::now();
-        if (now - lastBuffer >= BufferTimeout) {
-            resetCounts();
-        }
+        updateLevel();
         count = std::min(count + frames, ring.size());
         unread = std::min(unread + frames, ring.size());
         pending = std::min(pending + frames, ring.size());
@@ -359,6 +358,8 @@ struct AudioAnalyzer::Capture {
         count = 0;
         unread = 0;
         pending = 0;
+        meter = {};
+        loudest = 0;
     }
 
     AudioAnalyzer &owner;
@@ -373,10 +374,10 @@ struct AudioAnalyzer::Capture {
     bool streaming = false;
     QString error;
     double gain = 1;
-    // The highest buffer RMS since the last snapshot.
+    AudioDsp::CaptureLevelMeter meter;
+    // The highest 576-frame RMS since the last snapshot.
     double loudest = 0;
-    std::array<AudioDsp::StereoFrame, 4096> ring{};
-    static_assert(AudioDsp::MaxWindows * AudioDsp::WindowSize <= std::tuple_size_v<decltype(ring)>);
+    std::array<AudioDsp::StereoFrame, AudioDsp::CaptureCapacity> ring{};
     std::size_t next = 0;
     std::size_t count = 0;
     // The frames for takePresetAudio().

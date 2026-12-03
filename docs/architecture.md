@@ -56,10 +56,12 @@ The waveform covers all 576 input samples (12 ms at 48 kHz).
 The waveform filter uses 25% of the current sample and 75% of the previous filter output.
 
 The analyzer checks the audio at approximately 60 Hz. It sends `updated()` when the result changes.
-Each step keeps the highest energy in each band and uses the newest window for the waveform and spectrum.
+The 576-frame FFT windows overlap by 288 frames.
+Each step keeps the highest value in each band and uses the newest window for the waveform and spectrum.
 If samples stop or the level stays at or below 0.004 for 2.5 s, the analyzer skips DSP work.
 It sets neutral values and checks the capture four times each second.
-A buffer with an RMS level above 0.004 wakes the analyzer.
+The capture measures RMS over the latest 576 frames, including frames from the previous buffer.
+A window above 0.004 wakes the analyzer.
 When analysis starts again, the analyzer adjusts the band averages for the time spent in silence.
 QML reads the values when this signal occurs. Read the lists one time for each signal.
 `Visualizer.qml` uses `pragma ValueTypeBehavior: Copy`. Without it, each list item read calls the getter again.

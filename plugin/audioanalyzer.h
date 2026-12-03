@@ -87,5 +87,5 @@ private:
     QTimer m_retryTimer;
     std::chrono::milliseconds m_retryDelay = InitialRetryDelay;
     double m_skippedSilence = 0;
-    std::array<AudioDsp::StereoFrame, AudioDsp::MaxWindows * AudioDsp::WindowSize> m_frames{};
+    std::array<AudioDsp::StereoFrame, AudioDsp::analysisFrames(AudioDsp::CaptureCapacity)> m_frames{};
 };

@@ -76,13 +76,13 @@ bool ditherSleepsAndPulseWakes()
     using namespace std::chrono_literals;
     std::mt19937 random(1);
     std::normal_distribution<double> dither(0, 0.003);
+    AudioDsp::CaptureLevelMeter meter;
     const auto bufferLevel = [&](std::size_t pulseFrames) {
-        AudioDsp::LevelMeter meter;
         for (std::size_t i = 0; i < 1024; ++i) {
             const double value = dither(random) + (i < pulseFrames ? 0.1 * std::sin(i * 0.13) : 0);
             meter.add({value, value});
         }
-        return meter.rms();
+        return meter.takePeak();
     };
     const std::chrono::steady_clock::time_point start{};
     AudioDsp::AnalysisPacing pacing;
@@ -114,6 +114,35 @@ bool shortBeatInLongBufferIsKept()
     const auto span = afterWarmUp(spanAnalyzer, warmUp, frames);
     return newest.bands[0] < 1.5 && span.bands[0] > 3
         && span.waveformLeft == newest.waveformLeft && span.spectrum == newest.spectrum;
+}
+
+bool beatAtWindowBoundaryIsKept()
+{
+    const auto quiet = tone(1000, 0.02);
+    std::array<AudioDsp::StereoFrame, 2 * AudioDsp::WindowSize> frames;
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        const float gain = i >= quiet.size() - 48 && i < quiet.size() + 48 ? 25 : 1;
+        const float sample = gain * quiet[i % quiet.size()][0];
+        frames[i] = {sample, -sample};
+    }
+    AudioDsp::Analyzer analyzer;
+    return afterWarmUp(analyzer, quiet, frames).bands[0] > 4;
+}
+
+bool quietPulseWakesAcrossBuffers()
+{
+    AudioDsp::CaptureLevelMeter meter;
+    meter.addSilence(928);
+    for (int i = 0; i < 96; ++i) {
+        meter.add({0.009, -0.009});
+    }
+    const double first = meter.takePeak();
+    for (int i = 0; i < 96; ++i) {
+        meter.add({0.009, -0.009});
+    }
+    meter.addSilence(928);
+    const double second = meter.takePeak();
+    return first < AudioDsp::SilenceThreshold && second > AudioDsp::SilenceThreshold && meter.takePeak() == 0;
 }
 
 bool silenceIsNeutral()
@@ -221,6 +250,8 @@ int main()
         {quietBassPassesGate, "Quiet bass must not give the neutral value of silence."},
         {ditherSleepsAndPulseWakes, "Dither must let the analysis sleep, and a short pulse must wake it."},
         {shortBeatInLongBufferIsKept, "A beat before the newest window must show in the bands."},
+        {beatAtWindowBoundaryIsKept, "A 2 ms beat between FFT windows must raise the bass level."},
+        {quietPulseWakesAcrossBuffers, "A 4 ms pulse across two buffers must wake the analyzer."},
         {silenceIsNeutral, "Silence must give neutral bands and zero RMS."},
         {waveformCoversWindow, "The RMS level and the waveform must use the full stereo window."},
         {levelIncludesEarlyAudio, "The capture level must include sound before the waveform window."},

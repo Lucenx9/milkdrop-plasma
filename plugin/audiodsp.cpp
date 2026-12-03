@@ -7,6 +7,7 @@
 #include <cstring>
 #include <numeric>
 #include <numbers>
+#include <utility>
 
 namespace AudioDsp
 {
@@ -178,6 +179,31 @@ double LevelMeter::rms() const
     return m_frames == 0 ? 0 : std::sqrt(m_sumSquares / (2 * m_frames));
 }
 
+void CaptureLevelMeter::add(std::array<double, 2> frame)
+{
+    const double energy = frame[0] * frame[0] + frame[1] * frame[1];
+    m_sum += energy - std::exchange(m_energy[m_next], energy);
+    m_next = (m_next + 1) % WindowSize;
+    m_peak = std::max(m_peak, m_sum);
+}
+
+void CaptureLevelMeter::addSilence(std::size_t frames)
+{
+    if (frames >= WindowSize) {
+        m_energy.fill(0);
+        m_sum = 0;
+        return;
+    }
+    for (std::size_t i = 0; i < frames; ++i) {
+        add({});
+    }
+}
+
+double CaptureLevelMeter::takePeak()
+{
+    return std::sqrt(std::exchange(m_peak, 0.0) / (2 * WindowSize));
+}
+
 bool AnalysisPacing::needsAnalysis(bool available, double level, std::chrono::steady_clock::time_point now)
 {
     if (!available || level > SilenceThreshold) {
@@ -206,13 +232,13 @@ void Analyzer::decaySilence(double elapsedSeconds)
 
 Result Analyzer::analyze(std::span<const StereoFrame> frames, double gain, double elapsedSeconds)
 {
-    const std::size_t windows = frames.size() / WindowSize;
-    assert(windows != 0 && frames.size() % WindowSize == 0);
+    assert(frames.size() >= WindowSize && (frames.size() - WindowSize) % WindowHop == 0);
+    const std::size_t windows = 1 + (frames.size() - WindowSize) / WindowHop;
     const Step step{gain, elapsedSeconds / windows};
     Result result = analyzeWindow(frames.first<WindowSize>(), step);
     for (std::size_t window = 1; window < windows; ++window) {
         const Result earlier = result;
-        result = analyzeWindow(frames.subspan(window * WindowSize).first<WindowSize>(), step);
+        result = analyzeWindow(frames.subspan(window * WindowHop).first<WindowSize>(), step);
         keepPeak(earlier, result);
     }
     return result;

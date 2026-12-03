@@ -13,8 +13,13 @@ constexpr int SampleRate = 48000;
 constexpr std::size_t WindowSize = 576;
 constexpr std::size_t WaveformGroup = 4;
 static_assert(WindowSize % WaveformGroup == 0);
-// One analysis can read this number of windows of new audio.
-constexpr std::size_t MaxWindows = 7;
+constexpr std::size_t WindowHop = WindowSize / 2;
+constexpr std::size_t CaptureCapacity = 4096;
+constexpr std::size_t analysisFrames(std::size_t pending)
+{
+    const auto hops = (pending + WindowHop - 1) / WindowHop;
+    return hops > 1 ? (hops + 1) * WindowHop : WindowSize;
+}
 // The widget treats a level above this RMS value as sound.
 constexpr double SilenceThreshold = 0.004;
 using Waveform = std::array<double, WindowSize / WaveformGroup>;
@@ -50,6 +55,21 @@ private:
     std::size_t m_frames = 0;
 };
 
+// The meter keeps its RMS window across capture buffers.
+class CaptureLevelMeter
+{
+public:
+    void add(std::array<double, 2> frame);
+    void addSilence(std::size_t frames);
+    double takePeak();
+
+private:
+    std::array<double, WindowSize> m_energy{};
+    std::size_t m_next = 0;
+    double m_sum = 0;
+    double m_peak = 0;
+};
+
 class AnalysisPacing
 {
 public:
@@ -62,8 +82,8 @@ private:
 class Analyzer
 {
 public:
-    // Analyzes each window of `frames` from the oldest to the newest. The size must be a non-zero
-    // multiple of WindowSize. The result keeps the peak bands and the newest waveform and spectrum.
+    // The span contains one full window and zero or more half-window steps.
+    // The result keeps the peak bands and the newest waveform and spectrum.
     Result analyze(std::span<const StereoFrame> frames, double gain, double elapsedSeconds);
     void decaySilence(double elapsedSeconds);
 
