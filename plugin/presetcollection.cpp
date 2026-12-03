@@ -9,21 +9,23 @@
 
 void PresetCollection::setFolder(const QUrl &folder)
 {
-    selectFolder(folder, {});
+    if (folder != m_folder || !m_packs.isEmpty()) {
+        selectFolder(folder, {});
+    }
 }
 
 void PresetCollection::selectFolder(const QUrl &folder, const QStringList &packs)
 {
-    if (folder == m_folder && packs == m_packs) {
-        return;
-    }
+    const bool changedFolder = folder != m_folder;
     m_folder = folder;
     m_packs = packs;
     const auto revision = ++m_revision;
     const auto path = folder.toLocalFile();
     m_files.clear();
     m_scanning = !path.isEmpty();
-    emit folderChanged();
+    if (changedFolder) {
+        emit folderChanged();
+    }
     emit presetsChanged();
     if (path.isEmpty()) {
         return;

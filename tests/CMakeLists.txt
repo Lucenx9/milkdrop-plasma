@@ -7,6 +7,12 @@ target_include_directories(preset_browser_test PRIVATE ../plugin)
 target_link_libraries(preset_browser_test PRIVATE Qt6::Qml Qt6::Concurrent)
 add_test(NAME preset_browser COMMAND preset_browser_test)
 
+add_executable(preset_installer_test preset_installer_test.cpp
+    ../plugin/presetinstaller.cpp ../plugin/presetinstaller.h ../plugin/presetcollection.cpp)
+target_include_directories(preset_installer_test PRIVATE ../plugin ../renderer)
+target_link_libraries(preset_installer_test PRIVATE Qt6::Qml Qt6::Concurrent Qt6::Network)
+add_test(NAME preset_installer COMMAND preset_installer_test)
+
 if(MILKDROP_IMPORT_PRESETS)
     add_executable(widget_update_test widget_update_test.cpp
         ../plugin/updatepackage.cpp ../plugin/updaterelease.cpp ../plugin/widgetupdates.cpp ../plugin/widgetupdates.h)

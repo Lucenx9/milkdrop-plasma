@@ -15,6 +15,11 @@
 
 namespace
 {
+bool containsPath(const QString &directory, const QString &path)
+{
+    return !directory.isEmpty() && (path == directory || path.startsWith(directory + u'/'));
+}
+
 void removeWorkspaces(const QStringList &paths)
 {
     QThreadPool::globalInstance()->start([paths] {
@@ -78,10 +83,7 @@ QVariantMap PresetInstaller::presetLocation(const QString &key) const
     const QDir root(library().toLocalFile());
     const QFileInfo file(root.filePath(relative));
     const auto canonicalRoot = QFileInfo(root.path()).canonicalFilePath();
-    if (canonicalRoot.isEmpty() || !file.isFile()) {
-        return {};
-    }
-    if (!file.canonicalFilePath().startsWith(canonicalRoot + u'/')) {
+    if (!file.isFile() || !containsPath(canonicalRoot, file.canonicalPath())) {
         return {};
     }
     const auto separator = relative.indexOf(u'/');
@@ -195,10 +197,11 @@ void PresetInstaller::importFolder(const QUrl &folder)
         setState(Failed);
         return;
     }
-    const auto root = library().toLocalFile();
-    if (source == root || source.startsWith(root + u'/')) {
+    const auto libraryPath = library().toLocalFile();
+    const auto root = QFileInfo(libraryPath).canonicalFilePath();
+    if (containsPath(root, source)) {
         setState(Idle);
-        emit installed(QUrl::fromLocalFile(source));
+        emit installed(QUrl::fromLocalFile(libraryPath + source.sliced(root.size())));
         return;
     }
     if (!prepareWork()) {

@@ -21,9 +21,11 @@ using namespace std::chrono_literals;
 namespace
 {
 constexpr auto DailyCheck = std::chrono::milliseconds(24h);
+constexpr auto RetryDelay = std::chrono::milliseconds(1h);
 constexpr qint64 MaxReleaseBytes = 1024 * 1024;
 constexpr auto EnabledKey = "enabled";
 constexpr auto LastCheckKey = "lastCheck";
+constexpr auto RetryKey = "retry";
 
 QNetworkRequest requestFor(const QUrl &url)
 {
@@ -156,11 +158,13 @@ void WidgetUpdateService::check()
 
     const auto now = QDateTime::currentMSecsSinceEpoch();
     const auto sinceLastCheck = std::chrono::milliseconds(now - m_settings.value(QLatin1String(LastCheckKey)).toLongLong());
-    if (sinceLastCheck >= 0ms && sinceLastCheck < DailyCheck) {
-        scheduleCheck(DailyCheck - sinceLastCheck);
+    const auto interval = m_settings.value(QLatin1String(RetryKey), false).toBool() ? RetryDelay : DailyCheck;
+    if (sinceLastCheck >= 0ms && sinceLastCheck < interval) {
+        scheduleCheck(interval - sinceLastCheck);
         return;
     }
     m_settings.setValue(QLatin1String(LastCheckKey), now);
+    m_settings.remove(QLatin1String(RetryKey));
     m_settings.sync();
     scheduleCheck(DailyCheck);
     if (m_settings.status() == QSettings::NoError) {
@@ -186,11 +190,31 @@ void WidgetUpdateService::fetchRelease()
     connect(reply, &QNetworkReply::finished, this, [this, reply, json] { readRelease(reply, *json); });
 }
 
-void WidgetUpdateService::readRelease(QNetworkReply *reply, const QByteArray &json)
+bool WidgetUpdateService::finishReply(QNetworkReply *reply)
 {
     m_reply.clear();
     reply->deleteLater();
-    if (reply->error() != QNetworkReply::NoError || !enabled()) {
+    m_settings.sync();
+    if (!enabled()) {
+        return false;
+    }
+    const auto error = reply->error();
+    if (error == QNetworkReply::NoError) {
+        return true;
+    }
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const bool clientError = status >= 400 && status < 500;
+    if (!clientError && error != QNetworkReply::OperationCanceledError) {
+        m_settings.setValue(QLatin1String(RetryKey), true);
+        m_settings.sync();
+        scheduleCheck(RetryDelay);
+    }
+    return false;
+}
+
+void WidgetUpdateService::readRelease(QNetworkReply *reply, const QByteArray &json)
+{
+    if (!finishReply(reply)) {
         return;
     }
     const auto asset = WidgetUpdate::availableAsset(json, m_runningVersion);
@@ -224,9 +248,7 @@ void WidgetUpdateService::download(const WidgetUpdate::ReleaseAsset &asset)
 
 void WidgetUpdateService::prepareDownload(QNetworkReply *reply, QTemporaryFile &file, const WidgetUpdate::ReleaseAsset &asset)
 {
-    m_reply.clear();
-    reply->deleteLater();
-    if (reply->error() != QNetworkReply::NoError || !enabled()) {
+    if (!finishReply(reply)) {
         return;
     }
     if (!file.flush()) {

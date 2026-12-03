@@ -170,16 +170,19 @@ PlasmoidItem {
             const folder = savedScope?.folder ?? entry.folder.toString()
             const packs = savedScope?.packs ?? []
             const currentPacks = Array.from(cfg.rotationPacks)
-            const sameCollection = !useFavorites && !catalog?.scanning && cfg.presetFolder === folder
+            const sameCollection = !useFavorites && !!catalog && cfg.presetFolder === folder
                 && currentPacks.length === packs.length && currentPacks.every((name, i) => name === packs[i])
-            const index = sameCollection ? (catalog?.indexOfFile(entry.file) ?? -1) : -1
+            const index = sameCollection && !catalog.scanning ? catalog.indexOfFile(entry.file) : -1
             if (index >= 0)
                 return show(index, blend, false)
             importedBlend = blend
             pendingImport = { file: entry.file, title: entry.title, folder: folder, blend: blend }
             cfg.lastImportedPreset = key
             setRotationScope(folder, packs)
-            selectCatalogPreset()
+            if (sameCollection)
+                catalog.selectFolder(catalog.scope.folder, catalog.scope.packs)
+            else
+                selectCatalogPreset()
         } else {
             playRotation("", [])
             return show(entry.builtInIndex, blend, false)
