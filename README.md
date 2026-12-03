@@ -88,7 +88,8 @@ If the network or GitHub server reports an error, the widget can try again after
 When GitHub has a newer stable release, the widget downloads and checks the compatible package.
 Plasma uses the new version after a normal restart. The widget keeps your settings and preset collections.
 
-To stop updates, right-click the widget. Clear **Automatic updates**.
+To stop updates, open **Updates** in the widget settings. Clear **Automatic updates**. Select **Apply**.
+You can also change the setting from the widget menu.
 This setting applies to all Milkdrop Plasma widgets for your user. [GitHub Releases](https://github.com/Lucenx9/milkdrop-plasma/releases)
 
 ## Import preset collections
