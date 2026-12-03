@@ -18,6 +18,8 @@ namespace
 {
 constexpr auto BufferTimeout = 250ms;
 constexpr auto MaximumRetryDelay = 10000ms;
+constexpr auto ActiveInterval = 17ms;
+constexpr auto IdleInterval = 250ms; // without samples, a slow check is sufficient to find new audio
 
 QString pipeWireError(const char *action, int result)
 {
@@ -48,11 +50,11 @@ struct AudioAnalyzer::Capture {
 
         loop = pw_thread_loop_new("milkdrop-audio", nullptr);
         if (!loop) {
-            return pipeWireError("loop creation failed", -errno);
+            return pipeWireError("cannot make the loop", -errno);
         }
         const int startResult = pw_thread_loop_start(loop);
         if (startResult < 0) {
-            return pipeWireError("loop start failed", startResult);
+            return pipeWireError("cannot start the loop", startResult);
         }
         running = true;
 
@@ -66,6 +68,8 @@ struct AudioAnalyzer::Capture {
                                              PW_KEY_MEDIA_CATEGORY, "Capture",
                                              PW_KEY_MEDIA_ROLE, "Music",
                                              PW_KEY_STREAM_CAPTURE_SINK, "true",
+                                             // A passive link does not keep an idle sink awake.
+                                             PW_KEY_NODE_PASSIVE, "true",
                                              nullptr);
         stream = pw_stream_new_simple(pw_thread_loop_get_loop(loop), "MilkDrop Playback Monitor", properties, &events, this);
         int result = -errno;
@@ -79,12 +83,12 @@ struct AudioAnalyzer::Capture {
             alignas(8) std::array<std::byte, 256> storage;
             spa_pod_builder builder = SPA_POD_BUILDER_INIT(storage.data(), storage.size());
             const spa_pod *params[] = {spa_format_audio_raw_build(&builder, SPA_PARAM_EnumFormat, &format)};
-            // Do the work on the loop thread. Thus the loop lock also protects the sample ring.
+            // Do the work on the loop thread. Therefore, the loop lock also protects the sample ring.
             const auto flags = static_cast<pw_stream_flags>(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS);
             result = pw_stream_connect(stream, PW_DIRECTION_INPUT, PW_ID_ANY, flags, params, 1);
         }
         pw_thread_loop_unlock(loop);
-        return result < 0 ? pipeWireError("capture connection failed", result) : QString{};
+        return result < 0 ? pipeWireError("cannot connect the capture", result) : QString{};
     }
 
     bool snapshot(AudioDsp::Samples &samples, QString &captureError)
@@ -112,7 +116,7 @@ struct AudioAnalyzer::Capture {
             capture.count = 0;
         }
         if (state == PW_STREAM_STATE_ERROR) {
-            capture.error = QStringLiteral("PipeWire capture failed: %1").arg(QString::fromUtf8(message ? message : "unknown error"));
+            capture.error = QStringLiteral("PipeWire capture failed: %1").arg(QString::fromUtf8(message ? message : "no message"));
         } else if (state == PW_STREAM_STATE_UNCONNECTED && previous != PW_STREAM_STATE_UNCONNECTED && capture.error.isEmpty()) {
             capture.error = QStringLiteral("PipeWire capture disconnected");
         }
@@ -131,33 +135,48 @@ struct AudioAnalyzer::Capture {
         pw_stream_queue_buffer(capture.stream, buffer);
     }
 
+    // The byte step between two frames, or 0 if the buffer cannot hold F32 stereo frames.
+    static std::size_t frameStride(const spa_data &data)
+    {
+        constexpr std::size_t frameSize = sizeof(AudioDsp::StereoFrame);
+        if (!data.data || !data.chunk) {
+            return 0;
+        }
+        if (data.maxsize < frameSize || (data.chunk->flags & SPA_CHUNK_FLAG_CORRUPTED)) {
+            return 0;
+        }
+        const auto stride = data.chunk->stride > 0 ? static_cast<std::size_t>(data.chunk->stride) : frameSize;
+        return stride < frameSize ? 0 : stride;
+    }
+
+    // The chunk offset is modulo maxsize. Therefore, the valid data can continue at the start of the memory.
     void append(const spa_data &data)
     {
-        using AudioDsp::StereoFrame;
-        if (!data.data || !data.chunk || data.maxsize == 0 || (data.chunk->flags & SPA_CHUNK_FLAG_CORRUPTED)) {
+        const auto stride = frameStride(data);
+        if (stride == 0) {
             return;
         }
-        const auto offset = data.chunk->offset % data.maxsize;
-        const auto frames = std::min(data.chunk->size, data.maxsize - offset) / sizeof(StereoFrame);
-        const auto *bytes = static_cast<const std::byte *>(data.data) + offset;
+        const auto frames = std::min(data.chunk->size, data.maxsize) / stride;
+        const auto *bytes = static_cast<const std::byte *>(data.data);
         const bool silence = data.chunk->flags & SPA_CHUNK_FLAG_EMPTY;
-        const auto first = frames - std::min(frames, ring.size());
-        for (std::size_t i = first; i < frames; ++i) {
-            StereoFrame stereo{};
-            if (!silence) {
-                std::memcpy(stereo.data(), bytes + i * sizeof(stereo), sizeof(stereo));
-            }
-            ring[next] = stereo;
+        for (std::size_t i = frames - std::min(frames, ring.size()); i < frames; ++i) {
+            const auto at = data.chunk->offset + i * stride;
+            ring[next] = silence ? AudioDsp::StereoFrame{} : AudioDsp::readFrame(bytes, data.maxsize, at);
             next = (next + 1) % ring.size();
         }
         if (frames != 0) {
-            const auto now = std::chrono::steady_clock::now();
-            if (now - lastBuffer >= BufferTimeout) {
-                count = 0;
-            }
-            count = std::min(count + frames, ring.size());
-            lastBuffer = now;
+            markBuffer(frames);
         }
+    }
+
+    void markBuffer(std::size_t frames)
+    {
+        const auto now = std::chrono::steady_clock::now();
+        if (now - lastBuffer >= BufferTimeout) {
+            count = 0;
+        }
+        count = std::min(count + frames, ring.size());
+        lastBuffer = now;
     }
 
     pw_thread_loop *loop = nullptr;
@@ -175,7 +194,6 @@ AudioAnalyzer::AudioAnalyzer(QObject *parent)
     : QObject(parent)
 {
     m_analysisTimer.setTimerType(Qt::PreciseTimer);
-    m_analysisTimer.setInterval(17ms);
     connect(&m_analysisTimer, &QTimer::timeout, this, &AudioAnalyzer::analyze);
     m_retryTimer.setTimerType(Qt::PreciseTimer);
     m_retryTimer.setSingleShot(true);
@@ -216,8 +234,10 @@ void AudioAnalyzer::openCapture()
         return;
     }
 
+    // A new connection removes the error of the previous connection.
+    setCaptureStatus(false, {});
     m_elapsed.start();
-    m_analysisTimer.start();
+    m_analysisTimer.start(ActiveInterval);
 }
 
 void AudioAnalyzer::retryCapture(const QString &error)
@@ -281,6 +301,7 @@ void AudioAnalyzer::analyze()
     if (available) {
         m_retryDelay = InitialRetryDelay;
     }
+    m_analysisTimer.setInterval(available ? ActiveInterval : IdleInterval);
     m_result = m_analyzer.analyze(samples, m_sensitivity, elapsedSeconds);
     setCaptureStatus(available, {});
     Q_EMIT updated();

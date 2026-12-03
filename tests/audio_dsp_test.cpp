@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <iostream>
 #include <numbers>
 
@@ -15,6 +16,17 @@ AudioDsp::Samples tone(double hz)
         samples[i] = {value, -value};
     }
     return samples;
+}
+
+// A ring of 4 frames. The frame at byte 28 continues at the start of the ring.
+bool ringWraps()
+{
+    std::array<float, 8> ring{0, 1, 2, 3, 4, 5, 6, 7};
+    std::array<std::byte, sizeof(ring)> bytes;
+    std::memcpy(bytes.data(), ring.data(), sizeof(ring));
+    const auto wrapped = AudioDsp::readFrame(bytes.data(), bytes.size(), 28);
+    const auto shifted = AudioDsp::readFrame(bytes.data(), bytes.size(), 32 + 8);
+    return wrapped == AudioDsp::StereoFrame{7, 0} && shifted == AudioDsp::StereoFrame{2, 3};
 }
 }
 
@@ -38,14 +50,20 @@ int main()
     const auto silence = silentAnalyzer.analyze({}, 1, 1.0 / 60);
     const auto neutral = [](double value) { return value == 1; };
     if (!std::ranges::all_of(silence.bands, neutral) || !std::ranges::all_of(silence.attenuated, neutral) || silence.level != 0) {
-        std::cerr << "Silence should give neutral bands and zero RMS\n";
+        std::cerr << "Silence must give neutral bands and zero RMS.\n";
         return 1;
     }
 
     if (!(bass.level > 0) || bass.waveform[0].back() == 0 || bass.waveform[0].back() != -bass.waveform[1].back()) {
-        std::cerr << "The waveform and RMS should preserve both stereo channels\n";
+        std::cerr << "The waveform and RMS must keep both stereo channels.\n";
         return 1;
     }
 
-    std::cout << "60 Hz emphasizes bass, 8 kHz emphasizes treble, silence gives neutral bands and zero RMS\n";
+    if (!ringWraps()) {
+        std::cerr << "A frame at the end of the ring must continue at the start.\n";
+        return 1;
+    }
+
+    std::cout << "60 Hz gives high bass, 8 kHz gives high treble, silence gives neutral bands and zero RMS, "
+                 "and a frame at the end of the ring continues at the start.\n";
 }

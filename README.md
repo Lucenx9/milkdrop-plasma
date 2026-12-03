@@ -7,17 +7,17 @@ It shows visuals in the style of MilkDrop. The visuals move with the music that 
 
 ![The visualizer in full screen](assets/fullscreen.jpg)
 
-The widget uses its own shaders. It does not read `.milk` preset files.
+The widget uses dedicated shaders. It does not read `.milk` preset files.
 It includes 18 original presets.
-It operates in the same way as MilkDrop: feedback with warp, waves, a composite pass,
-blends that are different for each pixel, and hard cuts on loud beats.
+It operates in the same way as MilkDrop. It uses feedback with warp, waves and a composite pass.
+It also uses blends that are different for each pixel, and hard cuts on loud beats.
 For the details, refer to [docs/milkdrop-notes.md](docs/milkdrop-notes.md).
 
-This document is written in ASD-STE100 Simplified Technical English.
+This document uses ASD-STE100 Simplified Technical English.
 
 ## Functions
 
-- **Panel**: a small live visualizer in the panel. Its length is 1, 2 or 3 times the panel thickness.
+- **Panel**: a small active visualizer in the panel. Its length is 1, 2 or 3 times the panel thickness.
 - **Popup**: click the panel item to open a large visualizer with controls.
 - **Full screen**: push F, or click the full-screen button in the popup.
 - **Audio**: the widget captures the audio that the computer plays, through PipeWire.
@@ -35,17 +35,19 @@ This document is written in ASD-STE100 Simplified Technical English.
 - CMake, Extra CMake Modules (ECM) and a C++ compiler
 - The development files for Qt 6, KDE Frameworks 6, libplasma and PipeWire
 - The Qt Shader Tools (`qsb`)
+- `pkg-config`
+- A GPU renderer for Qt Quick (OpenGL or Vulkan). The Qt Quick software renderer cannot show the visuals.
 
 On Debian trixie, these packages supply the requirements:
 
 ```sh
-sudo apt install cmake extra-cmake-modules g++ qt6-base-dev qt6-declarative-dev \
+sudo apt install git cmake pkgconf extra-cmake-modules g++ qt6-base-dev qt6-declarative-dev \
   qt6-shadertools-dev libplasma-dev libpipewire-0.3-dev
 ```
 
 ## Installation
 
-The installation is for your user only. It does not need `sudo`.
+The installation is for your user only. `sudo` is not necessary.
 
 1. Clone the repository:
 
@@ -62,7 +64,8 @@ The installation is for your user only. It does not need `sudo`.
 
 3. Right-click the panel.
 4. Select **Add Widgets**.
-5. Find **Milkdrop Plasma** and drag it to the panel.
+5. Find **Milkdrop Plasma**.
+6. Drag **Milkdrop Plasma** to the panel.
 
 If the widget is not in the list, restart Plasma:
 
@@ -85,7 +88,7 @@ plasmashell --replace &
 | F | Opens or closes the full screen |
 | Esc | Closes the full screen |
 
-To change the settings, right-click the panel item and select **Configure Milkdrop Plasma**.
+To change the settings, right-click the panel item. Then select **Configure Milkdrop Plasma**.
 You can change these settings:
 
 - The time between presets
@@ -108,8 +111,8 @@ ctest --test-dir build
 
 ## Documentation
 
-- [docs/architecture.md](docs/architecture.md) tells how the parts operate together.
-- [docs/milkdrop-notes.md](docs/milkdrop-notes.md) tells how MilkDrop operates, from its source code.
+- [docs/architecture.md](docs/architecture.md) shows how the parts operate together.
+- [docs/milkdrop-notes.md](docs/milkdrop-notes.md) shows how MilkDrop operates, from its source code.
 
 ## License
 
@@ -117,4 +120,4 @@ Milkdrop Plasma has the GNU General Public License, version 2 or later (GPL-2.0-
 Refer to [LICENSE](LICENSE).
 
 MilkDrop is a product of Ryan Geiss and Nullsoft. MilkDrop3 is a product of milkdrop2077.
-This project is not related to them. It does not contain their code.
+This project has no connection with them. It does not contain their code.

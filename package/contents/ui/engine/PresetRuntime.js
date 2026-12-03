@@ -16,7 +16,7 @@ var fields = {
     brighten: [0, 0, 1], darken: [0, 0, 1], solarize: [0, 0, 1]
 }
 var keys = Object.keys(fields)
-var choices = ["waveMode", "echoOrient", "wrap", "waveAdditive", "waveModAlphaByVolume",
+var choices = ["waveMode", "echoOrient", "wrap", "waveModAlphaByVolume",
                "invert", "brighten", "darken", "solarize"]
 var continuous = keys.filter(function(key) { return choices.indexOf(key) < 0 })
 var fallbacks = [

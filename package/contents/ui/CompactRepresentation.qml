@@ -6,7 +6,7 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import "engine"
 
-// The panel item: a small live visualizer. A click opens the popup. The mouse wheel
+// The panel item: a small active visualizer. A click opens the popup. The mouse wheel
 // changes the preset. A middle click shows a random preset immediately.
 MouseArea {
     id: compact
@@ -24,10 +24,22 @@ MouseArea {
 
     acceptedButtons: Qt.LeftButton | Qt.MiddleButton
     hoverEnabled: true
+    activeFocusOnTab: true
+
+    Accessible.role: Accessible.Button
+    Accessible.name: Plasmoid.title
+    Accessible.description: root.presetName
+    Accessible.onPressAction: root.expanded = !root.expanded
+    Keys.onPressed: event => {
+        if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Select].includes(event.key)) {
+            root.expanded = !root.expanded
+            event.accepted = true
+        }
+    }
 
     onClicked: mouse => {
         if (mouse.button === Qt.MiddleButton)
-            root.next(0)
+            root.show(root.randomOther(), 0, true)
         else
             root.expanded = !root.expanded
     }
@@ -37,7 +49,7 @@ MouseArea {
         while (wheelDelta <= -120) { wheelDelta += 120; root.next(root.userBlend) }
     }
 
-    // Round corners, as on the other panel items. Thus the item looks like a part of the panel.
+    // Round corners, as on the other panel items. Therefore, the item looks like a part of the panel.
     Item {
         anchors.fill: parent
         layer.enabled: true
@@ -63,7 +75,7 @@ MouseArea {
             onPresetNamesChanged: root.setPresetNames(presetNames)
             Component.onCompleted: root.setPresetNames(presetNames)
 
-            // In silence, the frame stops. The dim frame shows that the item is paused, not broken.
+            // In silence, the frame stops. The dim frame shows that the item is stopped, not broken.
             opacity: root.silent ? 0.55 : 1
             Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
         }

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <cstring>
 #include <numeric>
 #include <numbers>
 
@@ -50,6 +51,17 @@ void fft(FrequencyBins &bins)
         }
     }
 }
+}
+
+StereoFrame readFrame(const std::byte *ring, std::size_t size, std::size_t at)
+{
+    StereoFrame frame{};
+    auto *output = reinterpret_cast<std::byte *>(frame.data());
+    at %= size;
+    const auto head = std::min(sizeof(frame), size - at);
+    std::memcpy(output, ring + at, head);
+    std::memcpy(output + head, ring, sizeof(frame) - head);
+    return frame;
 }
 
 Result Analyzer::analyze(const Samples &samples, double gain, double elapsedSeconds)

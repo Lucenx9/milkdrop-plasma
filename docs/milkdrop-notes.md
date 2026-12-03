@@ -2,9 +2,9 @@
 
 These notes come from the source code of MilkDrop 2 and MilkDrop3.
 The source is at github.com/milkdrop2077/MilkDrop3, in `code/vis_milk2/`, with the BSD-3-Clause license.
-This widget does the same operations with its own code. It does not copy MilkDrop code.
+This widget does the same operations with different code. It does not copy MilkDrop code.
 The `file:line` references point to that repository.
-This document is written in ASD-STE100 Simplified Technical English.
+This document uses ASD-STE100 Simplified Technical English.
 
 ## Audio: bass, mid and treb (`plugin.cpp:8720 DoCustomSoundAnalysis`)
 
@@ -16,12 +16,12 @@ This document is written in ASD-STE100 Simplified Technical English.
   `imm[i]` is the sum of the magnitudes in the band.
 - **Smoothing**: MilkDrop adjusts each rate to the frame rate with `AdjustRateToFPS(r, 30, fps) = r^(30/fps)`.
   - `avg = avg*r + imm*(1-r)`. The rate `r` is 0.2 when the level increases and 0.5 when it decreases.
-    Thus the attack is fast and the release is slower.
+    Therefore, the attack is fast and the release is slower.
   - `long_avg = long_avg*r + imm*(1-r)`. The rate `r` is 0.9 for the first 50 frames, then 0.992.
 - **Values for the presets**: `bass = imm/long_avg` and `bass_att = avg/long_avg`.
   The values for mid and treb use the same equations.
 - **Silence**: if `long_avg` is less than 0.001, the value is 1.0.
-  Thus silence gives a neutral 1.0, not 0.
+  Therefore, silence gives a neutral 1.0, not 0.
 - **Typical values**: music gives approximately 1. A kick drum increases bass to 1.5–3.
 
 ## Warp pass (`milkdropfs.cpp:1699-1830`)
@@ -53,7 +53,7 @@ The old warp shader then does only `ret = tex(prev, uv) * decay` (`GenWarpPShade
 The `wrap` option (`bTexWrap`) selects repeat or clamp when the shader reads the previous frame.
 Repeat gives the classic tiled feedback.
 The original presets use rates for each frame at 30 fps.
-Thus multiply the rates for each frame (rot, dx, dy, and zoom through pow) by `30/fps`.
+Therefore, the engine multiplies the rates for each frame (rot, dx, dy, and zoom through pow) by `30/fps`.
 
 ## Blend between presets (`plugin.cpp:7043 RandomizeBlendPattern`, `milkdropfs.cpp:1846`)
 
@@ -78,13 +78,13 @@ ret = tex(main, uv)
 if echoAlpha > 0: uv_echo = (uv-0.5)/echoZoom * (orient%2 ? -1:1, orient>=2 ? -1:1) + 0.5
                   ret = mix(ret, tex(main, uv_echo), echoAlpha)
 ret *= gamma                        // in MilkDrop, "gamma" is a brightness multiplier
-ret *= mix(1, cornerTint, shader)   // the hue shader, see below
+ret *= mix(1, cornerTint, shader)   // the hue shader (refer to the section below)
 brighten: ret = sqrt(ret);  darken: ret *= ret;  solarize: ret = ret*(1-ret)*4;  invert: ret = 1-ret
 ```
 
 **Hue shader** (`milkdropfs.cpp:4040`): there are four corner colors.
 Each channel is `0.6 + 0.3*sin(time*30*k + phase_i)`, with k = 0.0143, 0.0107 or 0.0129.
-Each corner has its own phase.
+Each corner has a different phase.
 MilkDrop divides each color by its largest channel, then maps the result to 0.5..1.
 The GPU interpolates the four colors across the screen and multiplies the image by the result.
 This slow tint is an important part of the MilkDrop appearance.
@@ -116,8 +116,8 @@ The modes:
   MilkDrop changes to a random preset immediately and multiplies `thresh` by 2.
   If not, `thresh` decreases to `hardCutLoudnessThresh` again with a half-life.
   A locked preset prevents hard cuts.
-- **MilkDrop3 additions**: automatic changes on the beat, double presets
-  (two presets on the screen at the same time), 16 waves and shapes, and random colors (key 'c').
+- **MilkDrop3 additions**: automatic changes on the beat, 16 waves and shapes, and random colors (key 'c').
+  It also adds double presets (two presets on the screen together).
 
 ## Items for a later version
 

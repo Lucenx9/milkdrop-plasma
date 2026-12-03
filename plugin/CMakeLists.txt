@@ -7,5 +7,5 @@ qt_add_qml_module(milkdropaudio
 target_link_libraries(milkdropaudio PRIVATE PkgConfig::PipeWire)
 
 include(ECMQmlModule)
-# The Qt directory import finds the plugin next to its qmldir file.
+# The Qt directory import finds the plugin in the same directory as its qmldir file.
 ecm_finalize_qml_module(milkdropaudio DESTINATION "${plasmoid_contents}/qml")

@@ -1,14 +1,14 @@
 # Architecture
 
-This document tells how the parts of the widget operate together.
-It is written in ASD-STE100 Simplified Technical English.
+This document shows how the parts of the widget operate together.
+It uses ASD-STE100 Simplified Technical English.
 
 ## Summary
 
 Milkdrop Plasma is a widget (plasmoid) for the KDE Plasma 6 panel.
 It shows visuals in the style of MilkDrop.
 The visuals move with the audio that the computer plays.
-The widget uses its own GLSL shaders. It does not read `.milk` preset files.
+The widget uses dedicated GLSL shaders. It does not read `.milk` preset files.
 
 Target system: Plasma 6.3, Qt 6.8 and PipeWire 1.4 (Debian trixie).
 The build system is CMake with Extra CMake Modules (ECM).
@@ -36,7 +36,7 @@ main.qml ── CompactRepresentation (panel) / FullRepresentation (popup) / Ful
 The QML module URI is `io.github.lucenx9.milkdrop.audio`, version 1.0.
 The installation puts the module in the widget package, in `contents/qml/`.
 `AudioSource.qml` imports the module with a relative directory import.
-Thus Plasma does not need an environment variable to find the module.
+Therefore, an environment variable is not necessary for Plasma to find the module.
 
 | Property | Type | Description |
 |---|---|---|
@@ -51,17 +51,20 @@ Thus Plasma does not need an environment variable to find the module.
 | `sensitivity` | real, read/write | The input gain. The default is 1.0. |
 
 The signal `updated()` occurs one time for each analysis step, at approximately 60 Hz.
-QML reads the values when this signal occurs.
+When no samples come, the step occurs 4 times each second.
+QML reads the values when this signal occurs. Read the lists one time for each signal.
+`Visualizer.qml` uses `pragma ValueTypeBehavior: Copy`. Without it, each list item read calls the getter again.
 
 The audio source is the monitor of the default sink (`stream.capture.sink = true`).
-Thus the widget shows the audio that the computer plays.
+The link is passive (`node.passive = true`). Therefore, the capture does not keep an idle sink awake.
+Therefore, the widget shows the audio that the computer plays.
 The bands are the same as in MilkDrop: three equal parts of the range from 0 to fs/4.
 At 44.1 kHz, the bands are approximately 0–3.7 kHz, 3.7–7.3 kHz and 7.3–11 kHz.
 The interface uses `level` to find silence.
 
 If the PipeWire connection stops, the analyzer tries to connect again.
 It waits 1 s, 2 s, 4 s and 8 s, and then 10 s between each attempt.
-During the outage, it stops the analysis timer and sends one neutral update.
+While the connection is stopped, it stops the analysis timer and sends one neutral update.
 
 ## Interface 2: `Visualizer.qml` (engine)
 
@@ -70,7 +73,7 @@ The visualizer fills its parent item.
 
 ```qml
 Visualizer {
-    analyzer: audio            // AudioAnalyzer, or null for built-in synthetic audio
+    analyzer: audio            // AudioAnalyzer, or null for internal synthetic audio
     running: true              // false stops all frame updates and the feedback texture
     renderScale: 1.0           // multiplier for the internal resolution (the panel uses 0.5)
     presetIndex: 0             // read/write
@@ -98,10 +101,13 @@ A blend between two presets is different for each pixel, as in MilkDrop.
 The warp pass calculates the coordinates of the two presets and mixes them.
 The mix is `clamp(a*progress + c)`, from a random pattern: a linear wipe, noise or a radial wipe.
 Continuous wave and comp parameters change linearly with `progress`.
-Modes and switches change one time, at the middle of the blend.
+Modes and switches change one time, at the middle of the blend. `waveAdditive` changes linearly.
+
 If a new soft change occurs during a blend, the engine keeps only the latest request.
 It starts that request when the current blend is complete.
 A hard cut occurs immediately and removes the queued request.
+A stopped `Visualizer` (`running` is false or the item is not visible) does not blend.
+It changes to the latest preset immediately. Therefore, it does not show an old preset when it starts again.
 
 ## Interface 3: preset schema (`Presets.js`)
 
@@ -144,15 +150,16 @@ The names are the same as in MilkDrop, where possible.
 
 ## Interface 4: panel, popup and settings
 
-- **Panel**: `CompactRepresentation` shows a live `Visualizer` at a lower resolution.
+- **Panel**: `CompactRepresentation` shows an active `Visualizer` at a lower resolution.
   Its length is 1, 2 or 3 times the panel thickness. The default is 2.
   It stops when the popup or the full screen is open.
   It also stops after 10 s of silence and shows a dim still frame.
 - **Popup**: the `Visualizer` fills the popup. The controls show when the pointer is on the popup.
 - **Keys**: Space next, Backspace previous, H hard cut, R random, L lock, F full screen, Esc close the full screen.
 - **Settings**: time between presets (16 s plus a random 0–10 s, as in MilkDrop), blend time (2.7 s),
-  random order (on), hard cuts on loud beats (on), lock (off), panel quality, panel width, audio sensitivity.
+  random order (on) and hard cuts on loud beats (on).
+  Other settings are lock (off), panel quality, panel size and audio sensitivity.
 - **Hard cuts** are the same as in MilkDrop. If `bass + mid + treb` is more than `3 × thresh`,
   the widget changes to a random preset immediately and multiplies `thresh` by 2.
   Then `thresh` decreases to 2.5 again with the MilkDrop constant (ln 4 over 60 s).
-  Thus the excess decreases by half every 30 s. `main.qml` contains this logic.
+  Therefore, the excess decreases by half every 30 s. `main.qml` contains this logic.

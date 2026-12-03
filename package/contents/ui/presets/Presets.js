@@ -310,7 +310,7 @@ var presets = [
         }
     },
 
-    // 6. Spectrum bars with long trails, as rain under yellow street lights
+    // 6. Spectrum bars with long trails, similar to rain under yellow street lights
     {
         name: "Sodium rain",
         decay: 0.985,
@@ -433,7 +433,7 @@ var presets = [
         }
     },
 
-    // 8. Calm: a radial sunset nebula with very long trails. Darken adds contrast.
+    // 8. Calm: a radial sunset nebula with long trails. Darken adds contrast.
     {
         name: "Velvet solstice",
         decay: 0.99,

@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 
-// MilkDrop shows the name of each preset in the corner. This item does the same, then it fades out.
+// MilkDrop shows the name of each preset in the corner. This item does the same. Then its opacity decreases to 0.
 Text {
     id: title
 
@@ -22,7 +22,17 @@ Text {
         shadowOpacity: 0.9
     }
 
-    onTextChanged: if (title.announce && title.text !== "") reveal.restart()
+    function refresh() {
+        if (title.announce && title.text !== "") {
+            reveal.restart()
+        } else {
+            reveal.stop()
+            title.opacity = 0
+        }
+    }
+    onTextChanged: refresh()
+    onAnnounceChanged: refresh() // for example, the popup opens or closes
+    Component.onCompleted: refresh()
 
     SequentialAnimation {
         id: reveal

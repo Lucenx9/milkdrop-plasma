@@ -40,8 +40,10 @@ Item {
     HoverHandler { id: hover }
 
     readonly property string status: {
+        if (!vis.supported)
+            return i18n("The visuals need a GPU renderer. The Qt Quick software renderer cannot show them.")
         if (root.analyzer === null)
-            return i18n("The audio plugin is not installed. The widget uses demo audio. To show your music, run install.sh.")
+            return i18n("The audio plugin is not installed. The widget uses synthetic audio. To show your music, run install.sh.")
         if (root.analyzer.errorString !== "")
             return i18n("Cannot capture the audio: %1", root.analyzer.errorString)
         return ""
@@ -52,20 +54,22 @@ Item {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Kirigami.Units.largeSpacing }
         text: full.status
         color: "white"
-        opacity: 0.8
         wrapMode: Text.Wrap
-        style: Text.Raised
-        styleColor: "black"
+        padding: Kirigami.Units.smallSpacing
+        background: Rectangle {
+            radius: Kirigami.Units.cornerRadius
+            color: Qt.rgba(0, 0, 0, 0.65) // the same as the controls: easy to read on bright frames
+        }
     }
 
     PresetTitle {
-        announce: root.cfg.showTitles
+        announce: root.cfg.showTitles && root.expanded
         text: root.presetName
         anchors { left: parent.left; right: controls.left; bottom: parent.bottom; margins: Kirigami.Units.largeSpacing }
     }
 
     // The controls are on a dark background and use the complementary (light on dark) colors.
-    // Thus you can read them on all frames.
+    // Therefore, you can read them on all frames.
     Rectangle {
         id: controls
         readonly property bool shown: hover.hovered || prevButton.activeFocus || nextButton.activeFocus
@@ -76,7 +80,7 @@ Item {
         height: row.implicitHeight + Kirigami.Units.smallSpacing * 2
         radius: Kirigami.Units.cornerRadius
         color: Qt.rgba(0, 0, 0, 0.55)
-        opacity: shown ? 1 : 0 // the controls keep the focus when transparent. Thus Tab can get to them.
+        opacity: shown ? 1 : 0 // the controls keep the focus when transparent. Therefore, Tab can move to them.
         Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
 
         Kirigami.Theme.colorSet: Kirigami.Theme.Complementary
@@ -121,7 +125,7 @@ Item {
                 checkable: true
                 checked: root.cfg.locked
                 text: root.cfg.locked ? i18n("Unlock preset") : i18n("Lock preset")
-                PC3.ToolTip.text: text + " (L)"
+                PC3.ToolTip.text: i18n("%1 (L)", text)
                 PC3.ToolTip.visible: hovered
                 onToggled: root.cfg.locked = checked
             }

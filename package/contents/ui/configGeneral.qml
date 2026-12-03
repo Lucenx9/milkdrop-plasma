@@ -13,9 +13,15 @@ Kirigami.FormLayout {
     property int cfg_panelRatio
     property alias cfg_sensitivity: sensitivity.value
 
+    Kirigami.Separator {
+        Kirigami.FormData.isSection: true
+        Kirigami.FormData.label: i18n("Presets")
+    }
+
     QQC2.SpinBox {
         id: autoAdvance
         Kirigami.FormData.label: i18n("Time between presets:")
+        stepSize: 5
         from: 0
         to: 600
         textFromValue: value => value === 0 ? i18n("Never") : i18np("%1 second", "%1 seconds", value)
@@ -52,22 +58,32 @@ Kirigami.FormLayout {
         text: i18n("Show the preset name when it changes")
     }
 
+    Kirigami.Separator {
+        Kirigami.FormData.isSection: true
+        Kirigami.FormData.label: i18n("Panel")
+    }
+
     QQC2.ComboBox {
         Kirigami.FormData.label: i18n("Panel quality:")
-        readonly property var scales: [0.35, 0.5, 1.0]
+        readonly property var scales: [0.5, 0.75, 1.0]
         model: [i18n("Low (less battery use)"), i18n("Medium"), i18n("High")]
         currentIndex: {
             const i = scales.indexOf(cfg_panelQuality)
-            return i < 0 ? 1 : i
+            return i < 0 ? 2 : i
         }
         onActivated: index => cfg_panelQuality = scales[index]
     }
 
     QQC2.ComboBox {
-        Kirigami.FormData.label: i18n("Width in the panel:")
-        model: [i18n("Square"), i18n("2 × the panel height"), i18n("3 × the panel height")]
+        Kirigami.FormData.label: i18n("Size in the panel:")
+        model: [i18n("Square"), i18n("2 × the panel thickness"), i18n("3 × the panel thickness")]
         currentIndex: Math.min(Math.max(cfg_panelRatio, 1), 3) - 1
         onActivated: index => cfg_panelRatio = index + 1
+    }
+
+    Kirigami.Separator {
+        Kirigami.FormData.isSection: true
+        Kirigami.FormData.label: i18n("Audio")
     }
 
     Row {
@@ -78,6 +94,7 @@ Kirigami.FormLayout {
             id: sensitivity
             from: 0.25
             to: 4
+            stepSize: 0.05
         }
         QQC2.Label {
             anchors.verticalCenter: parent.verticalCenter

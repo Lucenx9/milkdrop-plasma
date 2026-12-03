@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 
 namespace AudioDsp
 {
@@ -17,6 +18,10 @@ struct Result {
     std::array<double, 64> spectrum{};
     double level = 0;
 };
+
+// Reads the frame at byte position `at` of a ring of `size` bytes. The frame can continue at the start.
+// `size` must be at least the size of one frame.
+StereoFrame readFrame(const std::byte *ring, std::size_t size, std::size_t at);
 
 class Analyzer
 {

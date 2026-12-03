@@ -28,7 +28,14 @@ PlasmoidItem {
 
     Plasmoid.icon: "view-media-visualization"
     toolTipMainText: Plasmoid.title
-    toolTipSubText: cfg.locked ? i18n("%1 (locked)", presetName) : presetName
+    toolTipSubText: {
+        const lines = [cfg.locked ? i18n("%1 (locked)", presetName) : presetName]
+        if (analyzer === null)
+            lines.push(i18n("Synthetic audio: the audio plugin is not installed."))
+        else if (silent)
+            lines.push(i18n("Stopped: there is no sound."))
+        return lines.join("\n")
+    }
 
     compactRepresentation: CompactRepresentation {}
     fullRepresentation: FullRepresentation {}
@@ -113,13 +120,18 @@ PlasmoidItem {
         return true
     }
 
-    onFullscreenChanged: if (root.fullscreen) root.expanded = false
+    onFullscreenChanged: {
+        if (!root.fullscreen)
+            return
+        root.expanded = false
+        root.silent = false // the silence gate is only for the panel item
+    }
     onExpandedChanged: if (root.expanded) root.silent = false
 
     Loader {
         id: audioLoader
         source: "AudioSource.qml"
-        onStatusChanged: if (status === Loader.Error) console.info("milkdrop: audio plugin not found, using synthetic audio")
+        onStatusChanged: if (status === Loader.Error) console.info("milkdrop: the audio plugin is not found. The widget uses synthetic audio.")
     }
 
     Binding {
@@ -146,7 +158,7 @@ PlasmoidItem {
 
     // The MilkDrop hard cut: a beat louder than 3 × the threshold shows a random preset immediately.
     // Then the threshold doubles and decreases to 2.5 again. MilkDrop uses ln 4 over a 60 s
-    // "half-life". Thus the excess decreases by half every 30 s. This code does the same.
+    // "half-life". Therefore, the excess decreases by half every 30 s. This code does the same.
     function hardCutCheck(loudness, dt) {
         const floor = 2.5
         const halflife = 60

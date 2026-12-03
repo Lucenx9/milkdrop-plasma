@@ -13,7 +13,7 @@ include(KDEInstallDirs)
 find_package(KF6 6 REQUIRED COMPONENTS Package)
 find_package(Plasma 6.3 REQUIRED)
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(PipeWire REQUIRED IMPORTED_TARGET libpipewire-0.3)
+pkg_check_modules(PipeWire REQUIRED IMPORTED_TARGET libpipewire-0.3>=1.4)
 
 plasma_install_package(package io.github.lucenx9.milkdrop)
 set(plasmoid_contents "${PLASMA_DATA_INSTALL_DIR}/plasmoids/io.github.lucenx9.milkdrop/contents")

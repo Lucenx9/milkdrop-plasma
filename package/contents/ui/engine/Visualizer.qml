@@ -1,3 +1,5 @@
+// Copy: one read of an analyzer list calls its C++ getter one time, not one time for each item.
+pragma ValueTypeBehavior: Copy
 import QtQuick
 import "PresetRuntime.js" as Runtime
 
@@ -7,6 +9,11 @@ Item {
 
     property var analyzer: null
     property bool running: true
+    // The Qt Quick software renderer cannot draw the shaders.
+    readonly property bool supported: GraphicsInfo.api !== GraphicsInfo.Software
+    // A hidden item or window does no frame work.
+    readonly property bool active: running && supported && visible
+        && Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
     property real renderScale: 1
     property int presetIndex: 0
     property real blendSeconds: 2.7
@@ -24,8 +31,8 @@ Item {
             player.select(presetIndex, player.cut)
     }
     onAnalyzerChanged: player.readAudio()
-    onRunningChanged: {
-        if (running)
+    onActiveChanged: {
+        if (active)
             player.readAudio()
     }
 
@@ -78,7 +85,8 @@ Item {
             }
             if (!ready)
                 return
-            const duration = hardCut ? 0 : Runtime.bounded(root.blendSeconds, 0, 3600, 0)
+            // A stopped view shows no blend. It changes immediately to the latest preset.
+            const duration = hardCut || !root.active ? 0 : Runtime.bounded(root.blendSeconds, 0, 3600, 0)
             const sameTarget = current && current.preset === bank[target]
             if (outgoing && duration > 0) {
                 queued = sameTarget ? null : { index: target, duration: duration }
@@ -101,7 +109,7 @@ Item {
 
         function readAudio() {
             const a = root.analyzer
-            if (!a || !root.running) {
+            if (!a || !root.active) {
                 audio = null
                 return
             }
@@ -154,12 +162,12 @@ Item {
 
     Connections {
         target: root.analyzer
-        enabled: root.running
+        enabled: root.active
         function onUpdated() { player.readAudio() }
     }
 
     FrameAnimation {
-        running: root.running
+        running: root.active
         onTriggered: player.tick(frameTime, smoothFrameTime)
     }
 
@@ -170,7 +178,7 @@ Item {
         sourceItem: noise
         hideSource: true
         visible: false
-        live: root.running
+        live: root.active
         smooth: true
     }
 
@@ -179,7 +187,7 @@ Item {
         sourceItem: player.state.waveAdditive > 0 ? wave : null
         hideSource: true
         visible: false
-        live: root.running
+        live: root.active
         smooth: true
         textureSize: feedback.textureSize
     }
@@ -248,7 +256,7 @@ Item {
         sourceItem: scene
         recursive: true
         wrapMode: ShaderEffectSource.Repeat
-        live: root.running
+        live: root.active
         hideSource: true
         visible: false
         smooth: true
