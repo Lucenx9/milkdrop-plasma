@@ -56,7 +56,8 @@ The waveform covers all 576 input samples (12 ms at 48 kHz).
 The waveform filter uses 25% of the current sample and 75% of the previous filter output.
 
 The signal `updated()` occurs one time for each analysis step, at approximately 60 Hz.
-When no samples come, the analyzer sends neutral values 4 times each second.
+When no samples come, or after 2.5 s of digital silence, the analyzer skips DSP work and sends neutral values 4 times each second with a coarse timer.
+The first non-zero buffer wakes analysis immediately.
 It keeps the band averages until samples arrive again.
 QML reads the values when this signal occurs. Read the lists one time for each signal.
 `Visualizer.qml` uses `pragma ValueTypeBehavior: Copy`. Without it, each list item read calls the getter again.
@@ -83,6 +84,8 @@ Visualizer {
     running: true              // false stops all frame updates and the feedback texture
     idle: false                // true: use the synthetic audio, also when there is an analyzer
     renderScale: 1.0           // multiplier for the internal resolution (panel quality)
+    maxFps: 0                  // 0 uses the screen refresh rate; a positive value limits frames each second
+    cornerRadius: 0            // corner radius in pixels for the comp pass mask
     presetIndex: 0             // read/write
     blendSeconds: 2.7          // the blend time when the preset changes
     reduceFlashing: false      // true: brighten, solarize and invert keep the preset base value
@@ -104,8 +107,10 @@ Each frame has these steps, as in MilkDrop. Refer to `milkdrop-notes.md` for the
 2. The **wave** layer draws the waveform or the spectrum on top.
 3. A recursive `ShaderEffectSource` keeps the result for the next frame.
    It uses a half-float texture when possible. This prevents bands of color during the decay.
+   A throttled view updates this layer on demand with `scheduleUpdate()`.
+   A stopped view removes the layer source so Qt releases the texture.
 4. The **comp** pass draws the feedback texture on the screen.
-   It applies the echo, the gamma, the corner hue shader, solarize, invert, brighten and darken.
+   It applies the echo, the gamma, the corner hue shader, solarize, invert, brighten, darken and optional rounded corners.
 
 A blend between two presets is different for each pixel, as in MilkDrop.
 The warp pass calculates the coordinates of the two presets and mixes them.
@@ -187,8 +192,12 @@ It can also read a saved path relative to the selected folder.
 The panel, popup, and full screen use `WidgetVisualizer.qml`.
 For an imported preset, the active view starts the installed `milkdrop-preset-renderer` process.
 The process links to Lactea and reads the preset and its textures. Its output is an RGBA image.
+When shared memory is available, the renderer writes each frame into a shared file and sends only the response header through the pipe.
+`ImportedView` uploads each new frame as a GPU texture so the scene graph scales it on the GPU.
 The view sends audio samples from the same PipeWire capture. When audio is unavailable, the process uses synthetic audio.
-The view sends one frame request at a time. When the view becomes inactive, the widget stops the process.
+The view sends one frame request at a time and schedules the next request from the previous request start time.
+`targetFps` selects the frame rate limit; 0 follows the screen refresh rate.
+When the view becomes inactive, the widget stops the process.
 If the renderer stops or cannot load a preset, the view uses a preset that comes with the widget.
 
 The audio module also contains `PresetCollection`, `PresetInstaller`, and `ImportedView`.
@@ -212,10 +221,11 @@ Lactea supports `.milk` and `.milk2` files. It uses a substitute for protected M
 
 ## Interface 4: panel, popup and settings
 
-- **Panel**: `CompactRepresentation` shows an active `Visualizer` at a lower resolution.
+- **Panel**: `CompactRepresentation` shows an active `Visualizer` at a lower resolution and at most 30 fps.
   Its length is 1, 2 or 3 times the panel thickness. The default is 2.
   It stops when the popup or the full screen is open, and after 10 s of silence.
   A stopped panel item is invisible. It keeps its size, so a click still opens the popup.
+  Built-in presets round the panel corners in the comp shader without a `MultiEffect` layer.
 - **No sound**: after 2 s with no sound, `main.qml` sets `quiet`. All views then use the synthetic audio.
   Therefore, the frame does not become black. When the sound starts again, the views use the analyzer immediately.
 - **Popup**: the `Visualizer` fills the popup. The controls show when the pointer is on the popup.
@@ -223,7 +233,7 @@ Lactea supports `.milk` and `.milk2` files. It uses a substitute for protected M
 - **Preset list**: automatic changes and hard cuts stop while the list is open.
 - **Settings**: time between presets (16 s plus a random 0–10 s, as in MilkDrop), blend time (2.7 s),
   random order (on), hard cuts on loud beats (on) and reduce flashing light (off).
-  Other settings are lock (off), panel quality, panel size and audio sensitivity.
+  Other settings are lock (off), maximum frame rate (screen refresh rate), panel quality, panel size and audio sensitivity.
 - **Hard cuts** are the same as in MilkDrop. If `bass + mid + treb` is more than `3 × thresh`,
   the widget changes to a random preset immediately and multiplies `thresh` by 2.
   Then `thresh` decreases to 2.5 again with the MilkDrop constant (ln 4 over 60 s).

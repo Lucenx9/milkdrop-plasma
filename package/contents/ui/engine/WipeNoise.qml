@@ -51,7 +51,7 @@ Canvas {
             pixels[i * 4 + 2] = v
             pixels[i * 4 + 3] = 255
         }
-        ctx.putImageData(image, 0, 0)
+        ctx.putImageData(image, 0, 0, 0, 0, size, size)
         drawn()
     }
 }

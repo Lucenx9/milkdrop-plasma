@@ -13,7 +13,7 @@
 namespace FrameProtocol
 {
 constexpr int Fps = 30;
-constexpr int MaximumFps = 120;
+constexpr int MaximumFps = 1000;
 constexpr int MaximumWidth = 1280;
 constexpr int MaximumHeight = 720;
 constexpr qsizetype BytesPerPixel = 4;
@@ -84,7 +84,7 @@ inline int effectiveFps(int target, double refreshRate)
 {
     if (target == 0) {
         return std::isfinite(refreshRate) && refreshRate > 0
-            ? qRound(std::clamp(refreshRate, 1.0, 60.0)) : Fps;
+            ? qRound(std::clamp(refreshRate, 1.0, double(MaximumFps))) : Fps;
     }
     return std::clamp(target, 1, MaximumFps);
 }
@@ -116,7 +116,7 @@ struct Request {
     }
 };
 
-// Older clients send the width first and use 30 frames per second.
+// An in-place install can pair an older plugin in Plasma with the new renderer at 30 fps.
 constexpr qint32 FpsPrefix = -2;
 
 inline QDataStream &operator<<(QDataStream &out, const Request &request)

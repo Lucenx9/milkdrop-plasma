@@ -202,31 +202,31 @@ Item {
         function onUpdated() { player.readAudio() }
     }
 
+    // Native vsync runs only when uncapped, so a capped panel view does not wake the render loop on every vsync.
     FrameAnimation {
         id: frames
-        readonly property real period: root.throttled ? 1 / root.maxFps : 0
-        property real pending: 0
-        property real elapsed: 0
-        running: root.active
-        // A start gives a full period. Therefore, the first frame after a start is immediate.
-        onRunningChanged: {
-            pending = period
-            elapsed = 0
-        }
-        onTriggered: root.throttled ? throttledTick() : player.tick(frameTime, smoothFrameTime)
+        running: root.active && !root.throttled
+        onTriggered: player.tick(frameTime, smoothFrameTime)
+    }
 
-        function throttledTick() {
-            elapsed += frameTime
-            pending += frameTime
-            // The 1 ms tolerance gives each second frame of a 60 Hz screen at 30 fps, also with jitter.
-            if (pending < period - 0.001)
-                return
-            pending = Math.min(pending - period, period / 2)
-            player.tick(elapsed, elapsed)
-            elapsed = 0
+    Timer {
+        id: throttledFrames
+        property double lastTick: 0
+        interval: root.throttled ? Math.max(1, Math.round(1000 / root.maxFps)) : 1000
+        repeat: true
+        triggeredOnStart: true
+        running: root.active && root.throttled
+        onRunningChanged: if (running) lastTick = 0
+        onTriggered: {
+            const now = Date.now()
+            const fallback = interval / 1000
+            const raw = lastTick > 0 ? (now - lastTick) / 1000 : fallback
+            const dt = raw > 0 && raw < 0.25 ? raw : fallback
+            lastTick = now
+            player.tick(dt, dt)
             feedback.scheduleUpdate()
-            if (player.state.waveAdditive > 0)
-                waveSampler.scheduleUpdate()
+            if (waveSampler.item)
+                waveSampler.item.scheduleUpdate()
         }
     }
 
@@ -244,14 +244,18 @@ Item {
         smooth: true
     }
 
-    ShaderEffectSource {
+    // Create the additive wave layer only while needed so a capped view releases its texture.
+    Loader {
         id: waveSampler
-        sourceItem: root.active && player.state.waveAdditive > 0 ? wave : null
-        hideSource: true
-        visible: false
-        live: root.active && !root.throttled && sourceItem !== null
-        smooth: true
-        textureSize: feedback.textureSize
+        active: root.active && player.state.waveAdditive > 0
+        sourceComponent: ShaderEffectSource {
+            sourceItem: wave
+            hideSource: true
+            visible: false
+            live: !root.throttled
+            smooth: true
+            textureSize: feedback.textureSize
+        }
     }
 
     WarpParameters { id: incoming }
@@ -265,7 +269,7 @@ Item {
         ShaderEffect {
             anchors.fill: parent
             readonly property var history: feedback
-            readonly property var waveImage: waveSampler
+            readonly property var waveImage: waveSampler.item || noiseSampler
             readonly property var noiseMap: noiseSampler
             readonly property real longSide: Math.max(width, height, 1)
             readonly property vector4d viewport: Qt.vector4d(Math.max(1, width) / longSide,

@@ -57,6 +57,7 @@ class Analyzer
 {
 public:
     Result analyze(const Samples &samples, double gain, double elapsedSeconds);
+    void decaySilence(double elapsedSeconds);
 
 private:
     std::array<double, 3> m_average{};

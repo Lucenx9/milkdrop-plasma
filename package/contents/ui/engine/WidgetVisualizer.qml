@@ -43,6 +43,7 @@ Item {
         readonly property bool idle: root.quiet
         readonly property real renderScale: view.renderScale
         readonly property real blendSeconds: root.importedBlend
+        readonly property int targetFps: view.maxFps
         onLoaded: {
             item.folder = Qt.binding(() => imported.folder)
             item.preset = Qt.binding(() => imported.preset)
@@ -50,6 +51,7 @@ Item {
             item.idle = Qt.binding(() => imported.idle)
             item.renderScale = Qt.binding(() => imported.renderScale)
             item.blendSeconds = Qt.binding(() => imported.blendSeconds)
+            item.targetFps = Qt.binding(() => imported.targetFps)
         }
     }
 }

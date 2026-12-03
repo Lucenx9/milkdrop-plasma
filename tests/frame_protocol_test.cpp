@@ -94,10 +94,12 @@ void sharedFrameBounds()
 void frameTiming()
 {
     using namespace std::chrono_literals;
-    check(effectiveFps(0, 144) == 60, "The automatic rate exceeds 60.");
+    check(effectiveFps(0, 144) == 144, "The automatic rate differs from a 144 Hz screen.");
+    check(effectiveFps(0, 360) == 360, "The automatic rate differs from a 360 Hz screen.");
+    check(effectiveFps(0, 2000) == MaximumFps, "The automatic rate exceeds the maximum.");
     check(effectiveFps(0, 47.95) == 48, "The automatic rate differs from the screen rate.");
     check(effectiveFps(0, 0) == Fps, "The default screen rate changed.");
-    check(effectiveFps(-1, 60) == 1 && effectiveFps(240, 60) == 120, "The explicit rate exceeds its limits.");
+    check(effectiveFps(-1, 60) == 1 && effectiveFps(2000, 60) == MaximumFps, "The explicit rate exceeds its limits.");
     check(effectiveFps(90, 60) == 90, "The explicit rate changed.");
     check(nextFrameDelay(30, 20ms) == 13333333ns, "The delay includes the rendering time.");
     check(nextFrameDelay(30, 34ms) == 0ns, "A late frame waits for another period.");

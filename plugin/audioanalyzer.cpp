@@ -393,6 +393,7 @@ void AudioAnalyzer::setActive(bool active)
         m_capture.reset();
         m_analyzer = {};
         m_result = {};
+        m_skippedSilence = 0;
         setCaptureStatus(false, {});
     }
     Q_EMIT activeChanged();
@@ -427,6 +428,7 @@ void AudioAnalyzer::retryCapture(const QString &error)
     if (firstFailure) {
         m_analyzer = {};
         m_result = {};
+        m_skippedSilence = 0;
     }
     setCaptureStatus(false, error);
     if (firstFailure) {
@@ -480,6 +482,18 @@ void AudioAnalyzer::wakeOnSound()
     }
 }
 
+AudioDsp::Result AudioAnalyzer::runAnalysis(const AudioDsp::Samples &samples, double elapsedSeconds)
+{
+    const double skipped = std::exchange(m_skippedSilence, 0.0);
+    if (skipped > 0) {
+        const double activeStep = std::chrono::duration<double>(ActiveInterval).count();
+        const double step = std::min(elapsedSeconds, activeStep);
+        m_analyzer.decaySilence(skipped + (elapsedSeconds - step));
+        return m_analyzer.analyze(samples, m_sensitivity, step);
+    }
+    return m_analyzer.analyze(samples, m_sensitivity, elapsedSeconds);
+}
+
 void AudioAnalyzer::analyze()
 {
     AudioDsp::Samples samples{};
@@ -496,7 +510,12 @@ void AudioAnalyzer::analyze()
     if (available) {
         m_retryDelay = InitialRetryDelay;
     }
-    m_result = analyzeWindow ? m_analyzer.analyze(samples, m_sensitivity, elapsedSeconds) : AudioDsp::Result{};
+    if (analyzeWindow) {
+        m_result = runAnalysis(samples, elapsedSeconds);
+    } else {
+        m_skippedSilence += available ? elapsedSeconds : 0.0;
+        m_result = {};
+    }
     m_result.level = std::max(m_result.level, level);
     setCaptureStatus(available, {});
     Q_EMIT updated();

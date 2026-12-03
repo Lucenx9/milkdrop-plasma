@@ -99,6 +99,25 @@ bool ringWraps()
     const auto shifted = AudioDsp::readFrame(bytes.data(), bytes.size(), 32 + 8);
     return wrapped == AudioDsp::StereoFrame{7, 0} && shifted == AudioDsp::StereoFrame{2, 3};
 }
+
+bool skippedSilenceDecaysBandAverages()
+{
+    const auto signal = tone(60);
+    AudioDsp::Analyzer stepped;
+    AudioDsp::Analyzer skipped;
+    for (int i = 0; i < 60; ++i) {
+        stepped.analyze(signal, 1, 1.0 / 60);
+        skipped.analyze(signal, 1, 1.0 / 60);
+    }
+    for (int i = 0; i < 600; ++i) {
+        stepped.analyze({}, 1, 1.0 / 60);
+    }
+    skipped.decaySilence(10.0);
+    const auto afterStepped = stepped.analyze(signal, 1, 1.0 / 60);
+    const auto afterSkipped = skipped.analyze(signal, 1, 1.0 / 60);
+    return std::abs(afterStepped.bands[0] - afterSkipped.bands[0]) < 1e-6
+        && std::abs(afterStepped.attenuated[0] - afterSkipped.attenuated[0]) < 1e-6;
+}
 }
 
 int main()
@@ -128,6 +147,7 @@ int main()
         {silenceChangesAnalysisRate, "Sustained silence must stop analysis until sound returns."},
         {captureGapRestartsSilencePeriod, "A new stream must have its own silence period."},
         {ringWraps, "A frame at the end of the ring must continue at the start."},
+        {skippedSilenceDecaysBandAverages, "Skipped silence must decay the band averages."},
     };
     for (const auto &check : checks) {
         if (!check.run()) {
