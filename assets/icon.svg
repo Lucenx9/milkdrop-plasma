@@ -1,4 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#dc2626"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">MP</text>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64" viewBox="-1.5 -1.5 67 67">
+  <defs>
+    <linearGradient id="frame" x1="9" y1="12" x2="53" y2="51" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4ba7b9"/>
+      <stop offset=".54" stop-color="#8f83cb"/>
+      <stop offset="1" stop-color="#b66ba7"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="6" y1="32" x2="58" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#55e3d4"/>
+      <stop offset=".47" stop-color="#e6fff2"/>
+      <stop offset=".62" stop-color="#e6fff2"/>
+      <stop offset="1" stop-color="#6ce1ea"/>
+    </linearGradient>
+    <path id="wave" d="M13 31.5 C15.8 31.1 16 28.5 20 34.8 S26.5 50 31 33 S37.7 15.5 42 25.7 S47.7 35.4 51 33"/>
+  </defs>
+  <rect x="7.5" y="7.5" width="49" height="49" rx="14" transform="rotate(-20 32 32)"
+        fill="#2c3047" stroke="url(#frame)" stroke-width="3.6"/>
+  <rect x="18.25" y="18.25" width="27.5" height="27.5" rx="7.5" transform="rotate(-6 32 32)"
+        fill="none" stroke="#8998bd" stroke-width="2.8"/>
+  <use xlink:href="#wave" fill="none" stroke="#2c3047" stroke-width="8" stroke-linecap="round"/>
+  <use xlink:href="#wave" fill="none" stroke="url(#beam)" stroke-width="4.8" stroke-linecap="round"/>
 </svg>

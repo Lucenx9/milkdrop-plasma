@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasmoid
 
 Kirigami.FormLayout {
     id: page
@@ -14,6 +15,22 @@ Kirigami.FormLayout {
         if (pendingEnabled !== null && updater) {
             updater.enabled = pendingEnabled
             pendingEnabled = null
+        }
+    }
+
+    RowLayout {
+        Kirigami.FormData.label: i18n("Installed version:")
+        spacing: Kirigami.Units.smallSpacing
+
+        Kirigami.Icon {
+            implicitWidth: Kirigami.Units.iconSizes.smallMedium
+            implicitHeight: implicitWidth
+            source: Qt.resolvedUrl("../images/milkdrop-small.svg")
+            Accessible.ignored: true
+        }
+
+        QQC2.Label {
+            text: Plasmoid.metaData.version
         }
     }
 

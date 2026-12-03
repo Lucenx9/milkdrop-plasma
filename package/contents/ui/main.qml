@@ -78,7 +78,7 @@ PlasmoidItem {
 
     readonly property real userBlend: 1.1 // the MilkDrop blend time for changes that the user starts
 
-    Plasmoid.icon: "view-media-visualization"
+    Plasmoid.icon: Qt.resolvedUrl("../screenshot.png").toString()
     toolTipMainText: Plasmoid.title
     toolTipSubText: {
         const lines = [cfg.locked ? i18n("%1 (locked)", presetName) : presetName]

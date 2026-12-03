@@ -9,7 +9,7 @@
     "Category": "Multimedia",
     "Description": "Shows MilkDrop-style visuals in the panel. The visuals move with the music.",
     "Description[it]": "Mostra effetti visivi in stile MilkDrop nel pannello. Gli effetti si muovono con la musica.",
-    "Icon": "view-media-visualization",
+    "Icon": "io.github.lucenx9.milkdrop",
     "Id": "io.github.lucenx9.milkdrop",
     "Name": "Milkdrop Plasma",
     "Version": "0.1.1",
