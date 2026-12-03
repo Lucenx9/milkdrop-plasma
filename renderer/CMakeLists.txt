@@ -23,6 +23,8 @@ add_dependencies(lactea_capi lactea_build)
 
 find_package(Threads REQUIRED)
 add_executable(milkdrop-preset-renderer main.cpp renderer.cpp collectionimport.cpp presetarchive.cpp embeddedzip.cpp)
+# Qt on Arch protects its data symbols. Access them through the global offset table.
+target_compile_options(milkdrop-preset-renderer PRIVATE -fPIC)
 target_include_directories(milkdrop-preset-renderer PRIVATE "${PROJECT_SOURCE_DIR}/plugin" "${lactea_SOURCE_DIR}/crates/lactea-capi/include")
 target_link_libraries(milkdrop-preset-renderer PRIVATE Qt6::Core LibArchive::LibArchive lactea_capi Threads::Threads ${CMAKE_DL_LIBS})
 install(TARGETS milkdrop-preset-renderer RUNTIME DESTINATION "${plasmoid_contents}/bin")

@@ -14,8 +14,15 @@ target_link_libraries(preset_installer_test PRIVATE Qt6::Qml Qt6::Concurrent Qt6
 add_test(NAME preset_installer COMMAND preset_installer_test)
 
 if(MILKDROP_IMPORT_PRESETS)
+    # The release workflow runs this test against the installed package on each distribution.
+    add_executable(release_package_test release_package_test.cpp)
+    target_compile_options(release_package_test PRIVATE -fPIC)
+    target_include_directories(release_package_test PRIVATE ../renderer)
+    target_link_libraries(release_package_test PRIVATE Qt6::Qml)
+
     add_executable(widget_update_test widget_update_test.cpp
         ../plugin/updatepackage.cpp ../plugin/updaterelease.cpp ../plugin/widgetupdates.cpp ../plugin/widgetupdates.h)
+    target_compile_options(widget_update_test PRIVATE -fPIC)
     target_include_directories(widget_update_test PRIVATE ../plugin)
     target_link_libraries(widget_update_test PRIVATE Qt6::Core Qt6::Qml Qt6::Network Qt6::Concurrent LibArchive::LibArchive)
     add_test(NAME widget_update COMMAND widget_update_test)

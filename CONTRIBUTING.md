@@ -15,6 +15,8 @@ Thank you for your help with Milkdrop Plasma.
 4. Enter the tag in **Run workflow**.
 5. Start the workflow.
 
-The workflow builds two packages for Debian 13 on x86-64.
-It tests the `.plasmoid` file with the KDE package installer and the `.tar.gz` file with the widget updater.
+The workflow builds two x86-64 packages on Debian 13. Keep the file names so existing installations and download links continue to work.
+It tests the `.tar.gz` file with the widget updater.
+It installs the `.plasmoid` file on Debian 13, Fedora 44, Ubuntu 26.04 and current Arch Linux.
+Each test loads the audio plugin and update service. It renders a preset with the software Vulkan driver.
 It adds both files to a draft before it publishes the release.
