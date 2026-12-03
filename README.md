@@ -97,7 +97,7 @@ You can change these settings:
 - The blend time
 - Random order
 - Hard cuts on loud beats
-- Reduce flashing light: beats do not change the colors or the preset immediately
+- Reduce flashing light: beats do not invert, solarize or brighten the frame, and do not change the preset immediately
 - Preset lock and preset names
 - The quality and the size in the panel
 - The audio sensitivity

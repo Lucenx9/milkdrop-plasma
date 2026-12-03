@@ -53,7 +53,7 @@ Kirigami.FormLayout {
     QQC2.CheckBox {
         id: reduceFlashing
         text: i18n("Reduce flashing light")
-        QQC2.ToolTip.text: i18n("Beats do not change the colors or the preset immediately.")
+        QQC2.ToolTip.text: i18n("Beats do not invert, solarize or brighten the frame. They do not change the preset immediately.")
         QQC2.ToolTip.visible: hovered
     }
 
