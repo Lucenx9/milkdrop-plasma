@@ -25,6 +25,7 @@ Window {
         analyzer: root.analyzer
         presetIndex: root.presetIndex
         blendSeconds: root.pendingBlend
+        idle: root.quiet
         reduceFlashing: root.cfg.reduceFlashing
         running: win.visible && win.visibility !== Window.Minimized
     }
@@ -40,11 +41,11 @@ Window {
         id: pointer
         anchors.fill: parent
         hoverEnabled: true
-        cursorShape: idle.running ? Qt.ArrowCursor : Qt.BlankCursor
-        onPositionChanged: idle.restart()
+        cursorShape: cursorTimer.running ? Qt.ArrowCursor : Qt.BlankCursor
+        onPositionChanged: cursorTimer.restart()
         onDoubleClicked: root.fullscreen = false
 
-        Timer { id: idle; interval: 2000; running: true }
+        Timer { id: cursorTimer; interval: 2000; running: true }
     }
 
     Item {

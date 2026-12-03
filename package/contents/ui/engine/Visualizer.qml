@@ -9,6 +9,8 @@ Item {
 
     property var analyzer: null
     property bool running: true
+    // true when there is no sound: the engine uses the synthetic audio, so the frame does not become black
+    property bool idle: false
     // The Qt Quick software renderer cannot draw the shaders.
     readonly property bool supported: GraphicsInfo.api !== GraphicsInfo.Software
     // A hidden item or window does no frame work.
@@ -32,6 +34,7 @@ Item {
             player.select(presetIndex, player.cut)
     }
     onAnalyzerChanged: player.readAudio()
+    onIdleChanged: player.readAudio()
     onActiveChanged: {
         if (active)
             player.readAudio()
@@ -110,7 +113,7 @@ Item {
 
         function readAudio() {
             const a = root.analyzer
-            if (!a || !root.active) {
+            if (!a || !root.active || root.idle) {
                 audio = null
                 return
             }
