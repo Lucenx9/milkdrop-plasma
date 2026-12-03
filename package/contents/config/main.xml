@@ -9,6 +9,7 @@
     <entry name="blendSeconds" type="Double"><default>2.7</default></entry>
     <entry name="randomOrder" type="Bool"><default>true</default></entry>
     <entry name="hardCuts" type="Bool"><default>true</default></entry>
+    <entry name="musicScenes" type="Bool"><default>false</default></entry>
     <!-- No color flashes on beats and no hard cuts, for users who are sensitive to flashing light -->
     <entry name="reduceFlashing" type="Bool"><default>false</default></entry>
     <entry name="locked" type="Bool"><default>false</default></entry>

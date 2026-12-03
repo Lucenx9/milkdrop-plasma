@@ -8,6 +8,14 @@ Item {
     property int maxFps: 0
     property real cornerRadius: 0
     readonly property bool supported: root.useImported || builtIn.supported
+    readonly property bool followsMusic: root.musicMode && running && visible && supported
+        && Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
+    onFollowsMusicChanged: {
+        if (followsMusic)
+            root.musicView = view
+        else if (root.musicView === view)
+            root.musicView = null
+    }
     readonly property string presetName: root.useImported && !importFailed ? root.presetName : builtIn.presetName
     readonly property bool importFailed: imported.status === Loader.Error || (imported.item?.failed ?? false)
     readonly property string notice: imported.status === Loader.Error

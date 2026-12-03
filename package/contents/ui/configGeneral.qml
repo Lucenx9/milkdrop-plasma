@@ -8,6 +8,8 @@ Kirigami.FormLayout {
     property real cfg_blendSeconds
     property alias cfg_randomOrder: randomOrder.checked
     property alias cfg_hardCuts: hardCuts.checked
+    property bool cfg_musicScenesDefault
+    property alias cfg_musicScenes: musicScenes.checked
     property alias cfg_reduceFlashing: reduceFlashing.checked
     property alias cfg_locked: locked.checked
     property alias cfg_showTitles: showTitles.checked
@@ -35,6 +37,10 @@ Kirigami.FormLayout {
         to: 600
         textFromValue: value => value === 0 ? i18n("Never") : i18np("%1 second", "%1 seconds", value)
         valueFromText: text => parseInt(text) || 0
+        QQC2.ToolTip.text: musicScenes.checked
+            ? i18n("This value sets the minimum time between automatic preset changes.")
+            : ""
+        QQC2.ToolTip.visible: hovered && QQC2.ToolTip.text !== ""
     }
 
     QQC2.SpinBox {
@@ -55,7 +61,15 @@ Kirigami.FormLayout {
     QQC2.CheckBox {
         id: hardCuts
         text: i18n("Change the preset immediately on loud beats")
-        enabled: !reduceFlashing.checked
+        enabled: !reduceFlashing.checked && !musicScenes.checked
+    }
+
+    QQC2.CheckBox {
+        id: musicScenes
+        text: i18n("Match presets to music sections")
+        Accessible.description: QQC2.ToolTip.text
+        QQC2.ToolTip.text: i18n("Choose from the current preset list when the sound changes. Similar sections can use the same preset.")
+        QQC2.ToolTip.visible: hovered || activeFocus
     }
 
     QQC2.CheckBox {
