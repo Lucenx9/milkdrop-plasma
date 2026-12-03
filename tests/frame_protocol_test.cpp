@@ -17,6 +17,27 @@ void check(bool valid, const char *description)
     }
 }
 
+QByteArray legacyRequest(const Request &source)
+{
+    QByteArray bytes;
+    QDataStream out(&bytes, QIODevice::WriteOnly);
+    out << source.size << source.preset << source.collection << source.blend
+        << source.pcm << source.gain << source.synthetic
+        << source.mouse << source.mouseInside << source.mousePressed;
+    return bytes;
+}
+
+void checkRequest(QDataStream &in, const Request &source, Request &request)
+{
+    in >> request;
+    check(in.status() == QDataStream::Ok && request.isValid(), "The request is incomplete or invalid.");
+    check(request.fps == source.fps && request.size == source.size, "The frame settings changed.");
+    check(request.preset == source.preset && request.collection == source.collection, "The preset paths changed.");
+    check(request.blend == source.blend && request.pcm == source.pcm, "The blend or audio samples changed.");
+    check(request.gain == source.gain && request.synthetic == source.synthetic, "The audio settings changed.");
+    check(request.mouse == source.mouse && request.mouseInside && request.mousePressed, "The mouse settings changed.");
+}
+
 void requestRoundTrip()
 {
     Request source{QSize(120, 40), QStringLiteral("A.milk"), QStringLiteral("/collection"),
@@ -24,20 +45,22 @@ void requestRoundTrip()
     QByteArray bytes;
     QDataStream out(&bytes, QIODevice::WriteOnly);
     out << source;
-    source.fps = Fps;
-    out << source;
+    const auto legacy = legacyRequest(source);
+    QDataStream prefix(bytes);
+    qint32 marker, fps;
+    prefix >> marker >> fps;
+    check(marker == FpsPrefix && fps == source.fps, "The frame rate prefix changed.");
+    bytes.append(legacy);
     QDataStream in(bytes);
     Request request;
-    in >> request;
-    check(request.fps == 120 && request.size == source.size, "The frame settings changed.");
-    check(request.preset == source.preset && request.collection == source.collection, "The preset paths changed.");
-    check(request.blend == source.blend && request.pcm == source.pcm, "The blend or audio samples changed.");
-    check(request.gain == source.gain && !request.synthetic, "The audio settings changed.");
-    check(request.mouse == source.mouse && request.mouseInside && request.mousePressed, "The mouse settings changed.");
-    in >> request;
-    check(request.fps == Fps && request.isValid(), "The default frame rate changed.");
-    check(in.status() == QDataStream::Ok, "The request is incomplete.");
+    checkRequest(in, source, request);
+    source.fps = Fps;
+    checkRequest(in, source, request);
     check(in.atEnd(), "The request length changed.");
+    QByteArray current;
+    QDataStream writer(&current, QIODevice::WriteOnly);
+    writer << source;
+    check(current == legacy, "The default request format changed.");
 }
 
 void requestBounds()

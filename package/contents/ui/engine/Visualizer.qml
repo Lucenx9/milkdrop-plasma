@@ -170,7 +170,7 @@ Item {
             if (!previous)
                 finishTransition()
             comp.updateTint(state.shader, time)
-            wave.draw(state, a, time)
+            wave.draw(target, previous, state, fraction, a, time)
         }
 
         function evaluateOutgoing(t) {
@@ -306,7 +306,7 @@ Item {
         WaveLayer {
             id: wave
             anchors.fill: parent
-            state: player.state
+            running: root.active
         }
     }
 

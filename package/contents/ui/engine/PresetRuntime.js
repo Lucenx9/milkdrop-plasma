@@ -18,9 +18,9 @@ var fields = {
     brighten: [0, 0, 1], darken: [0, 0, 1], solarize: [0, 0, 1]
 }
 var keys = Object.keys(fields)
-var choices = ["waveMode", "waveDots", "echoOrient", "wrap", "waveModAlphaByVolume",
-               "invert", "brighten", "darken", "solarize"]
-var continuous = keys.filter(function(key) { return choices.indexOf(key) < 0 })
+var switches = ["echoOrient", "wrap", "waveModAlphaByVolume", "invert", "brighten", "darken", "solarize"]
+var discrete = switches.concat(["waveMode", "waveDots"])
+var continuous = keys.filter(function(key) { return discrete.indexOf(key) < 0 })
 var fallbacks = [
     { name: "Opal Current", zoom: 1.014, rot: 0.012, warp: 0.75, decay: 0.982,
       waveR: 0.1, waveG: 0.85, waveB: 1, gamma: 1.25, waveMystery: 0.05, shader: 0.6,
@@ -82,8 +82,8 @@ function evaluate(entry, audio) {
 
 function mix(oldState, newState, fraction) {
     var endpoint = fraction < 0.5 ? oldState : newState
-    var state = {}
-    for (var key of choices)
+    var state = { waveMode: newState.waveMode, waveDots: newState.waveDots }
+    for (var key of switches)
         state[key] = endpoint[key]
     for (var key of continuous)
         state[key] = oldState[key] + (newState[key] - oldState[key]) * fraction

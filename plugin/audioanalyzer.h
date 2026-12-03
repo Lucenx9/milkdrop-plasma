@@ -9,8 +9,10 @@
 #include <QString>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
+#include <array>
 #include <chrono>
 #include <memory>
+#include <span>
 
 class AudioAnalyzer : public QObject
 {
@@ -67,7 +69,7 @@ private:
     void openCapture();
     void retryCapture(const QString &error);
     void analyze();
-    AudioDsp::Result runAnalysis(const AudioDsp::Samples &samples, double elapsedSeconds);
+    AudioDsp::Result runAnalysis(std::span<const AudioDsp::StereoFrame> frames, double elapsedSeconds);
     void wakeOnSound();
     void setAnalysisInterval(bool active);
     void setCaptureStatus(bool available, const QString &error);
@@ -85,4 +87,5 @@ private:
     QTimer m_retryTimer;
     std::chrono::milliseconds m_retryDelay = InitialRetryDelay;
     double m_skippedSilence = 0;
+    std::array<AudioDsp::StereoFrame, AudioDsp::analysisFrames(AudioDsp::CaptureCapacity)> m_frames{};
 };

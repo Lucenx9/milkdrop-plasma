@@ -43,12 +43,13 @@ QByteArray readPreset(const QString &preset)
     return data.size() <= MaximumPresetBytes ? data : QByteArray{};
 }
 
-void syntheticAudio(std::vector<float> &samples, quint64 firstSample, int count)
+void syntheticAudio(std::vector<float> &samples, qint64 firstSample, int count)
 {
     samples.resize(count * AudioChannels);
     for (int i = 0; i < count; ++i) {
         const double t = double(firstSample + i) / AudioDsp::SampleRate;
-        const double kick = 0.3 * std::exp(-11 * std::fmod(t, 0.4)) * std::sin(164 * std::numbers::pi * t);
+        const double beatTime = t - 0.4 * std::floor(t / 0.4);
+        const double kick = 0.3 * std::exp(-11 * beatTime) * std::sin(164 * std::numbers::pi * t);
         samples[AudioChannels * i] = kick + 0.07 * std::sin(1740 * std::numbers::pi * t);
         samples[AudioChannels * i + 1] = kick + 0.08 * std::sin(4740 * std::numbers::pi * t);
     }
@@ -97,12 +98,12 @@ bool Renderer::load(const Request &request)
     return true;
 }
 
-bool Renderer::pushAudio(const Request &request)
+bool Renderer::pushAudio(const Request &request, double now, double elapsed)
 {
     if (request.synthetic) {
-        const int count = AudioDsp::SampleRate / m_fps;
-        syntheticAudio(m_samples, m_syntheticSample, count);
-        m_syntheticSample += count;
+        const auto end = qRound64(now * AudioDsp::SampleRate);
+        const auto start = qRound64((now - std::clamp(elapsed, 0.001, 0.1)) * AudioDsp::SampleRate);
+        syntheticAudio(m_samples, start, end - start);
     } else {
         if (request.pcm.isEmpty()) {
             return true;
@@ -110,7 +111,7 @@ bool Renderer::pushAudio(const Request &request)
         m_samples.resize(request.pcm.size() / sizeof(float));
         std::memcpy(m_samples.data(), request.pcm.constData(), request.pcm.size());
         std::ranges::transform(m_samples, m_samples.begin(), [gain = request.gain](float sample) {
-            return std::clamp(float(sample * gain), -1.0f, 1.0f);
+            return std::isfinite(sample) ? float(std::clamp(sample * gain, -1.0, 1.0)) : 0.0f;
         });
     }
     return lactea_push_pcm_f32(m_engine.get(), m_samples.data(), m_samples.size() / AudioChannels, AudioChannels) == LACTEA_STATUS_OK;
@@ -128,21 +129,21 @@ bool Renderer::setFps(int fps)
     return true;
 }
 
-bool Renderer::prepareSize(const QSize &size)
+bool Renderer::prepareSize(const QSize &size, int initialFps)
 {
     if (size == m_size) {
         return true;
     }
     const bool ready = m_engine
         ? lactea_resize(m_engine.get(), size.width(), size.height()) == LACTEA_STATUS_OK
-        : createEngine(size);
+        : createEngine(size, initialFps);
     if (ready) {
         m_size = size;
     }
     return ready;
 }
 
-bool Renderer::createEngine(const QSize &size)
+bool Renderer::createEngine(const QSize &size, int initialFps)
 {
     lactea_set_log_callback([](LacteaLogLevel, const char *message, void *target) {
         if (std::strstr(message, "shader fallback:") || std::strstr(message, "shader rejected by the device:")) {
@@ -153,26 +154,33 @@ bool Renderer::createEngine(const QSize &size)
     lactea_config_default(&config);
     config.width = size.width();
     config.height = size.height();
-    config.fps = Fps;
+    config.fps = initialFps;
     config.sample_rate = AudioDsp::SampleRate;
     config.compat = LACTEA_COMPAT_AUTO;
     m_engine.reset(lactea_create(&config));
+    m_fps = initialFps;
+    m_averagePeriod = 1.0 / initialFps;
     m_clock.start();
     return bool(m_engine);
 }
 
 Result Renderer::render(const Request &request, uchar *pixels)
 {
-    if (!prepareSize(request.size) || !setFps(request.fps)) {
+    if (!prepareSize(request.size, request.fps)) {
         return EngineError;
     }
     if (!load(request)) {
         return PresetError;
     }
+    const double now = m_clock.nsecsElapsed() * 1e-9;
+    const double elapsed = m_frame == 0 ? m_averagePeriod : now - m_previousFrameTime;
+    m_previousFrameTime = now;
+    m_averagePeriod = std::lerp(m_averagePeriod, std::clamp(elapsed, 1.0 / MaximumFps, 1.0), 0.1);
     lactea_set_mouse(m_engine.get(), request.mouse.x(), request.mouse.y(), request.mouseInside, request.mousePressed);
-    if (!pushAudio(request)
-        || lactea_render_to_buffer(m_engine.get(), m_clock.elapsed() / 1000.0, m_frame,
-                                   pixels, frameBytes(request.size)) != LACTEA_STATUS_OK) {
+    if (!setFps(qRound(1.0 / m_averagePeriod)) || !pushAudio(request, now, elapsed)) {
+        return EngineError;
+    }
+    if (lactea_render_to_buffer(m_engine.get(), now, m_frame, pixels, frameBytes(request.size)) != LACTEA_STATUS_OK) {
         return EngineError;
     }
     ++m_frame;

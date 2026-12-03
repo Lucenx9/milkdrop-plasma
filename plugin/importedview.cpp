@@ -32,8 +32,10 @@ ImportedView::ImportedView(QQuickItem *parent)
     connect(&m_tick, &QChronoTimer::timeout, this, &ImportedView::requestFrame);
     connect(&m_deadline, &QTimer::timeout, this, &ImportedView::fail);
     connect(&m_retry, &QTimer::timeout, this, [this] {
-        m_sharedFrame.reset();
-        m_process->setChildProcessModifier({});
+        if (m_awaitingSharedResponse) {
+            m_process->setChildProcessModifier({});
+            m_sharedFrame.reset();
+        }
         setStatus(Loading);
         scheduleFrame();
     });
@@ -158,7 +160,8 @@ bool ImportedView::processReady()
     if (m_process->state() == QProcess::NotRunning) {
         m_response.resetStatus();
         QStringList arguments;
-        if (m_sharedFrame.pixels()) {
+        m_awaitingSharedResponse = m_sharedFrame.pixels() != nullptr;
+        if (m_awaitingSharedResponse) {
             arguments << QStringLiteral("--shm-fd") << QString::number(m_sharedFrame.handle());
         }
         m_deadline.start();
@@ -211,6 +214,7 @@ bool ImportedView::receiveHeader()
         fail();
         return false;
     }
+    m_awaitingSharedResponse = false;
     m_haveHeader = true;
     return true;
 }
