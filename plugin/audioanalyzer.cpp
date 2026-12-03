@@ -3,6 +3,7 @@
 #include <pipewire/pipewire.h>
 #include <spa/param/audio/format-utils.h>
 #include <spa/utils/result.h>
+#include <spa/utils/string.h>
 
 #include <algorithm>
 #include <array>
@@ -10,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <map>
 #include <mutex>
 
 using namespace std::chrono_literals;
@@ -28,10 +30,48 @@ QString pipeWireError(const char *action, int result)
 }
 
 struct AudioAnalyzer::Capture {
+    struct Link {
+        Link(pw_registry *registry, uint32_t id, uint32_t version)
+            : proxy(static_cast<pw_link *>(pw_registry_bind(registry, id, PW_TYPE_INTERFACE_Link,
+                                                           std::min(version, uint32_t{PW_VERSION_LINK}), 0)))
+        {
+            if (proxy) {
+                static const pw_link_events events = {
+                    .version = PW_VERSION_LINK_EVENTS,
+                    .info = onInfo,
+                };
+                pw_link_add_listener(proxy, &listener, &events, this);
+            }
+        }
+
+        ~Link()
+        {
+            if (proxy) {
+                pw_proxy_destroy(reinterpret_cast<pw_proxy *>(proxy));
+            }
+        }
+
+        Link(const Link &) = delete;
+        Link &operator=(const Link &) = delete;
+
+        static void onInfo(void *data, const pw_link_info *info)
+        {
+            static_cast<Link *>(data)->ready = info->state == PW_LINK_STATE_PAUSED || info->state == PW_LINK_STATE_ACTIVE;
+        }
+
+        pw_link *proxy;
+        spa_hook listener{};
+        bool ready = false;
+    };
+
     ~Capture()
     {
         if (running) {
             pw_thread_loop_lock(loop);
+            links.clear();
+            if (registry) {
+                pw_proxy_destroy(reinterpret_cast<pw_proxy *>(registry));
+            }
             if (stream) {
                 pw_stream_destroy(stream);
             }
@@ -86,15 +126,23 @@ struct AudioAnalyzer::Capture {
             // Do the work on the loop thread. Therefore, the loop lock also protects the sample ring.
             const auto flags = static_cast<pw_stream_flags>(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS);
             result = pw_stream_connect(stream, PW_DIRECTION_INPUT, PW_ID_ANY, flags, params, 1);
+            if (result >= 0) {
+                watchLinks();
+            }
         }
         pw_thread_loop_unlock(loop);
         return result < 0 ? pipeWireError("cannot connect the capture", result) : QString{};
     }
 
-    bool snapshot(AudioDsp::Samples &samples, QString &captureError)
+    struct Snapshot {
+        bool linked;
+        bool available;
+        QString error;
+    };
+
+    Snapshot snapshot(AudioDsp::Samples &samples)
     {
         pw_thread_loop_lock(loop);
-        captureError = error;
         const bool available = error.isEmpty() && streaming && count != 0
             && std::chrono::steady_clock::now() - lastBuffer < BufferTimeout;
         if (available) {
@@ -104,8 +152,10 @@ struct AudioAnalyzer::Capture {
             std::copy_n(ring.begin() + first, tail, output);
             std::copy_n(ring.begin(), count - tail, output + tail);
         }
+        const bool linked = available || std::ranges::any_of(links, [](const auto &link) { return link.second.ready; });
+        const Snapshot result{linked, available, error};
         pw_thread_loop_unlock(loop);
-        return available;
+        return result;
     }
 
     static void onStateChanged(void *data, pw_stream_state previous, pw_stream_state state, const char *message)
@@ -120,6 +170,37 @@ struct AudioAnalyzer::Capture {
         } else if (state == PW_STREAM_STATE_UNCONNECTED && previous != PW_STREAM_STATE_UNCONNECTED && capture.error.isEmpty()) {
             capture.error = QStringLiteral("PipeWire capture disconnected");
         }
+    }
+
+    void watchLinks()
+    {
+        static const pw_registry_events events = {
+            .version = PW_VERSION_REGISTRY_EVENTS,
+            .global = [](void *data, uint32_t id, uint32_t, const char *type, uint32_t version, const spa_dict *props) {
+                if (props && std::strcmp(type, PW_TYPE_INTERFACE_Link) == 0) {
+                    static_cast<Capture *>(data)->watchLink(id, version, *props);
+                }
+            },
+            .global_remove = onGlobalRemove,
+        };
+        registry = pw_core_get_registry(pw_stream_get_core(stream), PW_VERSION_REGISTRY, 0);
+        if (registry) {
+            pw_registry_add_listener(registry, &registryListener, &events, this);
+        }
+    }
+
+    void watchLink(uint32_t id, uint32_t version, const spa_dict &properties)
+    {
+        uint32_t inputNode;
+        if (spa_atou32(spa_dict_lookup(&properties, PW_KEY_LINK_INPUT_NODE), &inputNode, 10)
+            && inputNode == pw_stream_get_node_id(stream)) {
+            links.try_emplace(id, registry, id, version);
+        }
+    }
+
+    static void onGlobalRemove(void *data, uint32_t id)
+    {
+        static_cast<Capture *>(data)->links.erase(id);
     }
 
     static void onProcess(void *data)
@@ -181,6 +262,9 @@ struct AudioAnalyzer::Capture {
 
     pw_thread_loop *loop = nullptr;
     pw_stream *stream = nullptr;
+    pw_registry *registry = nullptr;
+    spa_hook registryListener{};
+    std::map<uint32_t, Link> links;
     bool running = false;
     bool streaming = false;
     QString error;
@@ -234,8 +318,6 @@ void AudioAnalyzer::openCapture()
         return;
     }
 
-    // A new connection removes the error of the previous connection.
-    setCaptureStatus(false, {});
     m_elapsed.start();
     m_analysisTimer.start(ActiveInterval);
 }
@@ -288,14 +370,14 @@ QList<qreal> AudioAnalyzer::spectrum() const
 void AudioAnalyzer::analyze()
 {
     AudioDsp::Samples samples{};
-    QString error;
-    const bool available = m_capture->snapshot(samples, error);
+    const auto [linked, available, error] = m_capture->snapshot(samples);
     if (!error.isEmpty()) {
         retryCapture(error);
         return;
     }
     const double elapsedSeconds = m_elapsed.restart() / 1000.0;
-    if (!available && !m_errorString.isEmpty()) {
+    if (!linked && !m_errorString.isEmpty()) {
+        m_analysisTimer.setInterval(IdleInterval);
         return;
     }
     if (available) {
