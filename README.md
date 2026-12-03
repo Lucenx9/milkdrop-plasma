@@ -23,7 +23,7 @@ This document uses ASD-STE100 Simplified Technical English.
 - **Popup**: click the panel item to open a large visualizer with controls.
 - **Full screen**: push F, or click the full-screen button in the popup.
 - **Audio**: the widget captures the audio that the computer plays, through PipeWire.
-- **Silence**: after 10 s of silence, the panel item stops and becomes dim. This decreases the use of the CPU and GPU.
+- **Silence**: after 10 s of silence, the panel item stops and becomes invisible. It stays in the panel, and a click on it still opens the popup. This decreases the use of the CPU and GPU.
 - **No plugin**: if the audio plugin is not installed, the widget uses synthetic audio. The popup shows a message.
 
 ![The panel item, 2 and 3 times the panel thickness](assets/panel.png)

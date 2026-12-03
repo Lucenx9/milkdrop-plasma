@@ -77,7 +77,7 @@ Accepted exception: each preset in `Presets.js` is self-contained, so similar `p
 A change that works in the popup can fail in the panel. Before you say a change is complete, check each item and say which items applied:
 
 - Panel item (horizontal and vertical panel, ratio 1–3), popup, full screen
-- No audio plugin (synthetic audio and the popup message), silence (the panel stops and becomes dim), PipeWire restart
+- No audio plugin (synthetic audio and the popup message), silence (the panel stops and becomes invisible), PipeWire restart
 - Keyboard (Space, Backspace, H, R, L, F, Esc, Tab), mouse wheel, middle click
 - Settings page (`cfg_` properties save and load), reduced motion, light and dark theme
 - Docs: [docs/architecture.md](docs/architecture.md) holds the interfaces between the audio, the engine, the presets and the interface. Change it in the same commit as the interface.
