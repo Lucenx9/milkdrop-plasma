@@ -79,7 +79,7 @@ MouseArea {
 
             // In silence, the frame stops. The dim frame shows that the item is stopped, not broken.
             opacity: root.silent ? 0.55 : 1
-            Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
         }
     }
 

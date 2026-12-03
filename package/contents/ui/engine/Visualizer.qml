@@ -38,6 +38,8 @@ Item {
     onActiveChanged: {
         if (active)
             player.readAudio()
+        else if (player.outgoing)
+            player.select(presetIndex, true)
     }
 
     QtObject {
@@ -97,8 +99,12 @@ Item {
                 return
             }
             queued = null
-            if (!sameTarget || outgoing)
+            if (!sameTarget) {
                 startTransition(target, duration)
+            } else if (outgoing) {
+                outgoing = null
+                current.duration = 0
+            }
         }
 
         function startTransition(target, duration) {

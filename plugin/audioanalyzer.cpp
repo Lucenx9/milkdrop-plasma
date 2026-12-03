@@ -302,7 +302,7 @@ void AudioAnalyzer::analyze()
         m_retryDelay = InitialRetryDelay;
     }
     m_analysisTimer.setInterval(available ? ActiveInterval : IdleInterval);
-    m_result = m_analyzer.analyze(samples, m_sensitivity, elapsedSeconds);
+    m_result = available ? m_analyzer.analyze(samples, m_sensitivity, elapsedSeconds) : AudioDsp::Result{};
     setCaptureStatus(available, {});
     Q_EMIT updated();
 }

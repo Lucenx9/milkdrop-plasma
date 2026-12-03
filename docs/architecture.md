@@ -54,7 +54,8 @@ The waveform covers all 576 input samples (12 ms at 48 kHz).
 The waveform filter uses 25% of the current sample and 75% of the previous filter output.
 
 The signal `updated()` occurs one time for each analysis step, at approximately 60 Hz.
-When no samples come, the step occurs 4 times each second.
+When no samples come, the analyzer sends neutral values 4 times each second.
+It keeps the band averages until samples arrive again.
 QML reads the values when this signal occurs. Read the lists one time for each signal.
 `Visualizer.qml` uses `pragma ValueTypeBehavior: Copy`. Without it, each list item read calls the getter again.
 

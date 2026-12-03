@@ -154,7 +154,7 @@ Shape {
         const cx = width * s.waveX, cy = height * s.waveY
         const scale = s.waveScale * shortSide
         for (let i = 0; i < count; ++i) {
-            const u = i / (mode === 9 ? count : count - 1)
+            const u = i / (count - 1)
             const bin = spectrum[Math.round(u * (spectrum.length - 1))] || 0
             const h = Math.sqrt(Math.max(0, Math.min(1, bin))) * scale
             if (mode === 8) {
@@ -163,7 +163,8 @@ Shape {
                 lines.push([Qt.point(x, base), Qt.point(x, base - 0.54 * h)])
             } else {
                 const radius = shortSide * (0.15 + 0.035 * s.waveMystery)
-                const x = Math.cos(2 * Math.PI * u), y = Math.sin(2 * Math.PI * u)
+                const angle = 2 * Math.PI * i / count
+                const x = Math.cos(angle), y = Math.sin(angle)
                 lines.push([Qt.point(cx + radius * x, cy + radius * y),
                             Qt.point(cx + (radius + h * 0.23) * x, cy + (radius + h * 0.23) * y)])
             }
