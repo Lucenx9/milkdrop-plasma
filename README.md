@@ -9,8 +9,8 @@ It shows visuals in the style of MilkDrop. The visuals move with the music that 
 
 ![The visualizer in full screen](assets/fullscreen.jpg)
 
-The widget uses dedicated shaders. It does not read `.milk` preset files.
-It includes 21 original presets.
+The widget uses dedicated shaders for its 21 original presets.
+The included Lactea renderer can also show imported `.milk` and `.milk2` presets.
 It operates in the same way as MilkDrop. It uses feedback with warp, waves and a composite pass.
 It also uses blends that are different for each pixel, and hard cuts on loud beats.
 For the details, refer to [docs/milkdrop-notes.md](docs/milkdrop-notes.md).

@@ -134,7 +134,7 @@ bool Renderer::prepareSize(const QSize &size)
 bool Renderer::createEngine(const QSize &size)
 {
     lactea_set_log_callback([](LacteaLogLevel, const char *message, void *target) {
-        if (std::strstr(message, "shader fallback:")) {
+        if (std::strstr(message, "shader fallback:") || std::strstr(message, "shader rejected by the device:")) {
             *static_cast<std::atomic_bool *>(target) = true;
         }
     }, &m_shaderFallback);

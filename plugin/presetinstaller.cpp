@@ -291,6 +291,10 @@ PresetInstaller *PresetInstallers::forApplet(QObject *applet, const QUrl &progra
     if (auto *installer = applet->findChild<PresetInstaller *>(Qt::FindDirectChildrenOnly)) {
         return installer;
     }
+    const QFileInfo renderer(program.toLocalFile());
+    if (!renderer.isFile() || !renderer.isExecutable()) {
+        return nullptr;
+    }
     auto *installer = new PresetInstaller(applet, program);
     QQmlEngine::setObjectOwnership(installer, QQmlEngine::CppOwnership);
     return installer;

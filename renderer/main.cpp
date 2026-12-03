@@ -5,7 +5,6 @@
 
 #include <QFile>
 #include <csignal>
-#include <cstdio>
 #include <sys/prctl.h>
 #include <unistd.h>
 
@@ -56,7 +55,9 @@ int main(int argc, char **argv)
     if (pipe < 0 || !output.open(pipe, QIODevice::WriteOnly, QFileDevice::AutoCloseHandle)) {
         return 1;
     }
-    if (dup2(STDERR_FILENO, STDOUT_FILENO) < 0 || !input.open(stdin, QIODevice::ReadOnly)) {
+    // Read only the requested bytes. The parent waits for a reply before it sends more data.
+    if (dup2(STDERR_FILENO, STDOUT_FILENO) < 0
+        || !input.open(STDIN_FILENO, QIODevice::ReadOnly | QIODevice::Unbuffered)) {
         return 1;
     }
     return run(input, output);

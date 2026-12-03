@@ -117,7 +117,7 @@ PlasmoidItem {
 
     Loader {
         id: catalogLoader
-        active: root.cfg.presetFolder !== "" && !root.cfg.reduceFlashing
+        active: !!root.presetInstaller?.controller && root.cfg.presetFolder !== "" && !root.cfg.reduceFlashing
         source: "engine/PresetCatalog.qml"
         readonly property url folder: root.cfg.presetFolder
         onLoaded: item.folder = Qt.binding(() => catalogLoader.folder)
