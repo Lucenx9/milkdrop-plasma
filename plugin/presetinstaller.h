@@ -6,6 +6,7 @@
 #include <QQueue>
 #include <QTemporaryFile>
 #include <QUrl>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 #include <memory>
 #include <vector>
@@ -28,6 +29,9 @@ public:
     State state() const { return m_state; }
     int progress() const { return m_progress; }
     QUrl library() const;
+    Q_INVOKABLE QVariantMap presetLocation(const QString &key) const;
+    Q_INVOKABLE QString presetKey(const QString &file) const;
+    Q_INVOKABLE QUrl collectionFolder(const QString &name) const;
     Q_INVOKABLE void importFolder(const QUrl &folder);
     Q_INVOKABLE void download(const QString &name, const QUrl &archive, const QUrl &textures);
     Q_INVOKABLE void cancel();

@@ -84,7 +84,7 @@ plasmashell --replace &
 
 The widget installation includes the Lactea renderer. The preset files are available from the collection publishers.
 
-1. Open the widget popup or the settings page.
+1. Select **Presets** in the widget popup.
 2. Select **Add Presets**.
 3. Select **Download Collection**.
 4. Select a collection.
@@ -92,6 +92,7 @@ The widget installation includes the Lactea renderer. The preset files are avail
 The widget downloads the archive. It extracts the presets and textures into `$XDG_DATA_HOME/milkdrop-plasma/presets`.
 The default path is `~/.local/share/milkdrop-plasma/presets`.
 The widget selects the collection when the import completes.
+You can also select **Add Presets** from the settings page.
 Select **Cancel Import** to stop a download or an import.
 
 To copy a collection from your computer, select **Import Folder** from the same menu.
@@ -109,6 +110,16 @@ The popup shows a message if the renderer cannot load a preset or uses a substit
 - projectM also lists the Classic pack, En D, and the community MegaPack. [projectM collections](https://github.com/projectM-visualizer/projectm#presets)
 
 ## Use
+
+Open **Presets** from the popup, or push P. Search by name or open a collection and its folders.
+Select a result to show it in the visualizer. The widget pauses automatic preset changes while the list is open.
+Select **Play Collection** to use all presets in the open collection.
+Select the checkboxes next to collections to use them together. Then select **Play Collections**.
+Use the arrow keys to select a result. Push Enter to open it.
+Select the star next to a preset to add it to **Favorites**.
+Push Ctrl+D to add or remove the selected result.
+Select a preset in **Favorites** to use that list for preset changes.
+Select a preset from **Collections** to use its collection again.
 
 | Action | Result |
 |---|---|

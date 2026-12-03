@@ -198,6 +198,14 @@ The import process writes the files into a temporary directory. It renames that 
 The widget uses a lock to permit one import at a time in the library.
 When an import starts, the widget removes temporary directories from earlier imports.
 
+The popup creates the preset list only when it opens. The list reads and filters file names in background threads.
+Search includes installed collections and built-in presets. Folder browsing follows the folder structure of each collection.
+Each widget stores its favorite preset keys. A key uses a library-relative file path or a built-in preset name.
+When the user selects a favorite from the Favorites list, preset changes use the available favorites.
+When the user selects another preset, preset changes use that preset's collection.
+The widget can also use several collections for preset changes. The catalog scans only the selected collections in this mode.
+The reduced flashing light setting makes imported presets unavailable in the list and in the rotation.
+
 Lactea supports `.milk` and `.milk2` files. It uses a substitute for protected MilkDrop 3 shaders. [Lactea compatibility](https://github.com/M0Rf30/lactea/blob/v0.2.3/docs/md3.md)
 
 ## Interface 4: panel, popup and settings

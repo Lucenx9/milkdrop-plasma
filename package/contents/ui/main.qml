@@ -14,12 +14,32 @@ PlasmoidItem {
     property int presetIndex: Math.max(0, cfg.lastPreset)
     property int importedIndex: 0
     property real importedBlend: 0
+    property var pendingImport: null
+    readonly property bool browsingPresets: expanded && !fullscreen && (fullRepresentationItem?.browsingPresets ?? false)
+    property int libraryRevision: 0
     readonly property var catalog: catalogLoader.item
     readonly property var presetInstaller: installerLoader.item
-    readonly property bool useImported: (catalog?.count ?? 0) > 0
-    readonly property int activeIndex: useImported ? importedIndex : presetIndex
-    readonly property int presetCount: useImported ? catalog.count : presetNames.length
-    readonly property string presetName: useImported ? catalog.title(importedIndex) : (presetNames[presetIndex] ?? "")
+    readonly property var installer: presetInstaller?.controller ?? null
+    readonly property var favoriteEntries: cfg.playFavorites
+        ? Array.from(cfg.favoritePresets).map(resolvePreset).filter(entry => entry !== null) : []
+    readonly property bool useFavorites: favoriteEntries.length > 0
+    readonly property int favoriteIndex: Math.max(0, favoriteEntries.findIndex(entry => entry.key === cfg.lastFavorite))
+    readonly property var favorite: useFavorites ? favoriteEntries[favoriteIndex] : null
+    readonly property bool hasCollection: (catalog?.count ?? 0) > 0
+    readonly property var requestedImport: pendingImport?.folder.toString() === cfg.presetFolder ? pendingImport : null
+    readonly property string collectionFile: hasCollection ? catalog.file(importedIndex) : ""
+    readonly property string importedFile: cfg.reduceFlashing ? "" : (useFavorites ? (favorite?.file ?? "")
+        : (requestedImport?.file ?? collectionFile))
+    readonly property url importedFolder: favorite?.folder ?? cfg.presetFolder
+    readonly property bool useImported: importedFile !== ""
+    readonly property int builtInIndex: favorite?.builtInIndex ?? presetIndex
+    readonly property int activeIndex: useFavorites ? favoriteIndex : (useImported ? importedIndex : presetIndex)
+    readonly property int presetCount: useFavorites ? favoriteEntries.length
+        : (useImported ? (catalog?.count ?? 0) : presetNames.length)
+    readonly property string presetName: favorite?.title ?? (useImported ? (requestedImport?.title
+        ?? catalog?.title(importedIndex) ?? "") : (presetNames[presetIndex] ?? ""))
+    readonly property string activePresetKey: useFavorites ? (favorite?.key ?? "")
+        : (useImported ? (installer?.presetKey(importedFile) ?? "") : "builtin:" + presetName)
     readonly property string catalogNotice: catalogLoader.status === Loader.Error
         ? i18n("Cannot load the preset collection.") : (catalog?.notice ?? "")
     // The blend time for the next preset change. The engine reads it when presetIndex changes.
@@ -28,7 +48,7 @@ PlasmoidItem {
     readonly property string screenName: Screen.name // the screen that shows the widget, for the full screen
     property bool silent: false
     property bool quiet: false // no sound for 2 s: the engine shows the synthetic audio
-    readonly property bool canAdvance: !silent || expanded || fullscreen
+    readonly property bool canAdvance: !browsingPresets && (!silent || expanded || fullscreen)
 
     property var history: []
     property double lastSound: Date.now()
@@ -79,12 +99,76 @@ PlasmoidItem {
             presetIndex = 0
     }
 
+    function resolvePreset(key) {
+        if (key.startsWith("builtin:")) {
+            const index = presetNames.indexOf(key.slice("builtin:".length))
+            return index < 0 ? null : { key: key, builtInIndex: index, title: presetNames[index] }
+        }
+        if (cfg.reduceFlashing || !installer)
+            return null
+        const location = installer.presetLocation(key)
+        return location.file ? Object.assign({ key: key }, location) : null
+    }
+
+    function playCollection(folder) {
+        pendingImport = null
+        cfg.presetFolder = folder.toString()
+        cfg.rotationPacks = []
+        cfg.playFavorites = false
+        autoTimer.schedule()
+    }
+
+    function playPacks(packs) {
+        pendingImport = null
+        cfg.playFavorites = false
+        cfg.rotationPacks = packs
+        cfg.presetFolder = installer.library.toString()
+        autoTimer.schedule()
+    }
+
+    function selectPreset(key, favoritesOnly) {
+        const entry = resolvePreset(key)
+        if (!entry)
+            return false
+        if (favoritesOnly) {
+            cfg.lastFavorite = key
+            cfg.playFavorites = true
+        } else if (entry.file) {
+            importedBlend = userBlend
+            pendingImport = entry
+            cfg.lastImportedPreset = entry.relative
+            cfg.presetFolder = entry.folder.toString()
+            cfg.rotationPacks = []
+            cfg.playFavorites = false
+            selectCatalogPreset()
+        } else {
+            playCollection("")
+            show(entry.builtInIndex, userBlend, false)
+        }
+        autoTimer.schedule()
+        return true
+    }
+
+    function selectCatalogPreset() {
+        if (!catalog || catalog.scanning || catalog.folder.toString() !== cfg.presetFolder)
+            return
+        const saved = catalog.indexOf(cfg.lastImportedPreset)
+        importedBlend = pendingImport ? userBlend : 0
+        importedIndex = saved < 0 ? catalog.firstVisual() : saved
+        pendingImport = null
+    }
+
     function show(index, blend, remember) {
-        if (presetCount === 0 || index === activeIndex)
+        if (index < 0 || index >= presetCount || index === activeIndex)
             return
         if (remember)
             history = history.concat([activeIndex]).slice(-50)
-        if (useImported) {
+        if (useFavorites) {
+            importedBlend = blend
+            pendingBlend = blend
+            cfg.lastFavorite = favoriteEntries[index].key
+            pendingBlend = cfg.blendSeconds
+        } else if (useImported) {
             importedBlend = blend
             importedIndex = index
             cfg.lastImportedPreset = catalog.key(index)
@@ -102,10 +186,14 @@ PlasmoidItem {
     }
 
     function next(blend) {
+        if (presetCount < 2)
+            return
         show(cfg.randomOrder ? randomOther() : (activeIndex + 1) % presetCount, blend, true)
     }
 
     function previous(blend) {
+        if (presetCount < 2)
+            return
         if (history.length > 0) {
             const index = history[history.length - 1]
             history = history.slice(0, -1)
@@ -117,10 +205,12 @@ PlasmoidItem {
 
     Loader {
         id: catalogLoader
-        active: !!root.presetInstaller?.controller && root.cfg.presetFolder !== "" && !root.cfg.reduceFlashing
+        active: !!root.installer && root.cfg.presetFolder !== "" && !root.cfg.reduceFlashing && !root.useFavorites
         source: "engine/PresetCatalog.qml"
-        readonly property url folder: root.cfg.presetFolder
-        onLoaded: item.folder = Qt.binding(() => catalogLoader.folder)
+        onLoaded: item.scope = Qt.binding(() => ({
+            folder: root.cfg.presetFolder,
+            packs: root.cfg.presetFolder === root.installer?.library.toString() ? root.cfg.rotationPacks : []
+        }))
     }
 
     Loader {
@@ -130,19 +220,19 @@ PlasmoidItem {
     }
 
     Connections {
-        target: root.presetInstaller?.controller ?? null
-        function onInstalled(folder) { root.cfg.presetFolder = folder.toString() }
+        target: root.installer
+        function onInstalled(folder) {
+            root.libraryRevision++
+            root.playCollection(folder)
+        }
     }
 
-    onUseImportedChanged: history = []
+    onHasCollectionChanged: history = []
+    onFavoriteEntriesChanged: history = []
 
     Connections {
         target: root.catalog
-        function onPresetsChanged() {
-            root.importedBlend = 0
-            const saved = root.catalog.indexOf(root.cfg.lastImportedPreset)
-            root.importedIndex = saved < 0 ? root.catalog.firstVisual() : saved
-        }
+        function onPresetsChanged() { root.selectCatalogPreset() }
     }
 
     // The popup and the full-screen window use this function. It returns true if it used the key.
@@ -239,7 +329,7 @@ PlasmoidItem {
         }
         interval: (root.cfg.autoAdvance + jitter) * 1000
         repeat: true
-        running: root.cfg.autoAdvance > 0 && !root.cfg.locked && root.canAdvance
+        running: root.cfg.autoAdvance > 0 && !root.cfg.locked && root.canAdvance && root.presetCount > 1
         onTriggered: root.next(root.cfg.blendSeconds) // show() starts the timer again
     }
 

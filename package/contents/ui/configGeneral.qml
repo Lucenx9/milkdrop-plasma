@@ -32,7 +32,11 @@ Kirigami.FormLayout {
         PresetImportButton {
             id: presetImport
             installer: presetInstaller.item
-            onSelected: folder => Plasmoid.configuration.presetFolder = folder.toString()
+            onSelected: folder => {
+                Plasmoid.configuration.playFavorites = false
+                Plasmoid.configuration.rotationPacks = []
+                Plasmoid.configuration.presetFolder = folder.toString()
+            }
         }
 
         QQC2.Label {

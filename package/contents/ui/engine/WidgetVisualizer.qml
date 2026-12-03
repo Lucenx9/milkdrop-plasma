@@ -18,7 +18,7 @@ Item {
         running: view.running && visible
         renderScale: view.renderScale
         analyzer: root.analyzer
-        presetIndex: root.presetIndex
+        presetIndex: root.builtInIndex
         blendSeconds: root.pendingBlend
         idle: root.quiet
         reduceFlashing: root.cfg.reduceFlashing
@@ -33,8 +33,8 @@ Item {
             && Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
         visible: !view.importFailed
         source: "ImportedSurface.qml"
-        readonly property url folder: root.cfg.presetFolder
-        readonly property string preset: root.useImported ? root.catalog.file(root.importedIndex) : ""
+        readonly property url folder: root.importedFolder
+        readonly property string preset: root.importedFile
         readonly property var analyzer: root.analyzer
         readonly property bool idle: root.quiet
         readonly property real renderScale: view.renderScale
