@@ -43,8 +43,11 @@ QtObject {
     function checkRecallAfterDrift() {
         const model = Scenes.create()
         function hold(level, seconds) {
-            for (let t = 0; t < seconds; t += 0.5)
-                Scenes.observe(model, [level, 0.5, 0.5], 0.5, 2)
+            for (let t = 0; t < seconds; t += 0.5) {
+                const section = Scenes.observe(model, [level, 0.5, 0.5], 0.5, 2)
+                if (section)
+                    Scenes.remember(model, section, 0)
+            }
         }
         hold(0.20, 2)
         const first = model.current
@@ -55,10 +58,69 @@ QtObject {
         check(model.current === first, "The nearest section must return after a change in level.")
     }
 
+    function afterProfileRead(next) {
+        const pending = director.request
+        function finished(request) {
+            if (request === pending) {
+                director.ready.disconnect(finished)
+                Qt.callLater(next)
+            }
+        }
+        director.ready.connect(finished)
+    }
+
+    function checkProfileReads() {
+        const saved = Array.from({ length: 12 }, (_, i) => ({
+            sound: [(i % 3) / 2, Math.floor(i / 3) % 2, Math.floor(i / 6) / 2], preset: i % 2
+        }))
+        const rotation = favoriteEntries
+        favoriteEntries = [{ builtInIndex: 0 }, { file: folderPath + "/empty.milk" }]
+        director.model.sections = saved
+        function checkHistory(reason) {
+            check(saved.every(section => director.model.sections.includes(section)), reason)
+        }
+        function checkValidChoice() {
+            favoriteEntries = rotation
+            play(loud, 2)
+            director.selected(3)
+            afterProfileRead(() => {
+                check(director.model.sections.length === 12 && director.model.current.preset === 3,
+                    "Remember a valid manual choice within the history limit.")
+                director.reset()
+                advance()
+            })
+        }
+        function checkAutomaticChoice() {
+            checkHistory("An empty file must not replace a saved match after a manual choice.")
+            play(loud, 2)
+            afterProfileRead(() => {
+                checkHistory("Keep saved matches when the automatic choice has no usable preset.")
+                checkValidChoice()
+            })
+        }
+
+        play(loud, 2)
+        check(director.batch !== null, "The new section must start a profile read.")
+        hasSound = false
+        checkHistory("Keep saved matches when silence interrupts a read.")
+        hasSound = true
+        play(loud, 2)
+        director.selected(1)
+        checkHistory("Keep saved matches until the file check completes.")
+        afterProfileRead(checkAutomaticChoice)
+    }
+
     function advance() {
         switch (phase) {
         case 0:
             checkRecallAfterDrift()
+            for (let burst = 0; burst < 4; ++burst) {
+                play(calm, 0.75)
+                check(director.batch === null, "Separate sounds must not select a new preset.")
+                hasSound = false
+                hasSound = true
+            }
+            director.reset()
             play(calm, 0.375)
             director.selected(activeIndex)
             play(calm, 1.625)
@@ -94,9 +156,16 @@ QtObject {
     property Connections completion: Connections {
         target: director
         function onReady(request, profiles) {
+            if (request === -1) {
+                check(!profiles[folderPath + "/empty.milk"], "Skip an empty preset.")
+                check(!profiles[folderPath + "/large.milk"], "Skip a preset that exceeds the renderer size limit.")
+                check(!!profiles[folderPath + "/quiet.milk"], "Keep a preset that the renderer can read.")
+                Qt.callLater(checkProfileReads)
+                return
+            }
             if (phase === 3 && favoriteEntries.length === 2)
                 Qt.callLater(() => { check(activeIndex === 0, "A previous request must not change the new list."); Qt.exit(0) })
         }
     }
-    Component.onCompleted: Qt.callLater(advance)
+    Component.onCompleted: director.read(["empty.milk", "large.milk", "quiet.milk"].map(name => folderPath + "/" + name), -1)
 }

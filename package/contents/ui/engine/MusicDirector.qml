@@ -12,6 +12,9 @@ SceneProfiles {
     property real windowTime: 0
     property var mean: [0, 0, 0]
 
+    readonly property bool hasSound: root.hasSound
+    onHasSoundChanged: if (!hasSound) pause()
+
     function pause() {
         if (batch)
             model.current = null
@@ -28,10 +31,15 @@ SceneProfiles {
     }
 
     function selected(index) {
-        if (model.current)
-            model.current.preset = index
+        if (batch?.showingIndex === index)
+            return
+        const section = model.current
         pause()
         model.age = 0
+        if (section) {
+            model.current = section
+            match(section, [entry(index)], true)
+        }
     }
 
     function entry(index) {
@@ -49,10 +57,14 @@ SceneProfiles {
     function select(section) {
         const pool = section.preset >= 0 ? [entry(section.preset)]
             : Scenes.candidates(root.presetCount, root.activeIndex).map(entry)
-        if (section.preset < 0 && model.sections.length === 1)
+        if (section.preset < 0 && model.sections.length === 0)
             pool.unshift(entry(root.activeIndex))
+        match(section, pool, false)
+    }
+
+    function match(section, pool, manual) {
         const files = pool.filter(item => item.file).map(item => item.file)
-        batch = { section, pool }
+        batch = { section, pool, manual }
         if (files.length)
             read(files, ++request)
         else
@@ -60,35 +72,29 @@ SceneProfiles {
     }
 
     function applyChoice(files) {
-        const { section, pool } = batch
-        batch = null
+        const { section, pool, manual } = batch
         const index = Scenes.choose(section, pool, files)
-        if (index < 0 && section.preset >= 0) {
+        if (index < 0 && !manual && section.preset >= 0) {
             section.preset = -1
             select(section)
             return
         }
-        if (index >= 0 && root.show(index, root.cfg.blendSeconds, true))
-            section.preset = index
+        batch.showingIndex = index
+        if (index >= 0 && (manual || root.show(index, root.cfg.blendSeconds, true)))
+            Scenes.remember(model, section, index)
         else
             model.current = null
+        batch = null
     }
 
     onReady: (number, profiles) => {
-        if (batch && number === request) {
-            if (root.hasSound)
-                applyChoice(profiles)
-            else
-                batch.profiles = profiles
-        }
+        if (batch && number === request)
+            applyChoice(profiles)
     }
 
     function listen(audio, dt) {
-        if (batch) {
-            if (batch.profiles)
-                applyChoice(batch.profiles)
+        if (batch)
             return
-        }
         sampleTime += dt
         if (sampleTime < 0.125)
             return

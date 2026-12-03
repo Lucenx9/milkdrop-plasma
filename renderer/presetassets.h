@@ -5,6 +5,8 @@
 
 namespace PresetAssets
 {
+inline constexpr qsizetype MaximumPresetBytes = 32 * 1024 * 1024;
+
 inline bool isPreset(const QString &path)
 {
     const auto suffix = QFileInfo(path).suffix().toLower();
