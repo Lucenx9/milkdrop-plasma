@@ -34,7 +34,7 @@ void checkPlugins(const QDir &package)
 {
     QQmlEngine engine;
     const auto audio = loadComponent(engine, package.filePath(QStringLiteral("contents/ui/AudioSource.qml")));
-    check(audio->property("active").toBool(), "The audio plugin did not start.");
+    check(audio->property("active").toBool(), "The audio component is inactive.");
     const auto updates = loadComponent(engine, package.filePath(QStringLiteral("contents/ui/WidgetUpdate.qml")));
     const auto *controller = updates->property("controller").value<QObject *>();
     check(controller && controller->property("enabled").toBool(), "The update service did not start.");

@@ -118,6 +118,7 @@ plasmashell --replace &
 
 The complete widget checks GitHub Releases once a day while Plasma runs.
 Automatic updates are on by default for user installations on the systems listed above.
+This includes installations from source. Turn off automatic updates to keep a local build.
 If you installed version 0.1.0 outside Debian, upgrade once from the download directory to enable automatic updates.
 
 ```sh
