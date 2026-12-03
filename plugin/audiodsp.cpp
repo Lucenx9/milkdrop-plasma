@@ -106,6 +106,32 @@ double LevelMeter::rms() const
     return m_frames == 0 ? 0 : std::sqrt(m_sumSquares / (2 * m_frames));
 }
 
+bool AnalysisPacing::needsAnalysis(bool available, double level, std::chrono::steady_clock::time_point now)
+{
+    if (!available || level > 0) {
+        m_silenceStart.reset();
+        return available;
+    }
+    if (!m_silenceStart) {
+        m_silenceStart = now;
+    }
+    return now - *m_silenceStart < std::chrono::milliseconds{2500};
+}
+
+void Analyzer::decaySilence(double elapsedSeconds)
+{
+    if (elapsedSeconds <= 0) {
+        return;
+    }
+    const double fpsAdjustment = 30.0 * elapsedSeconds;
+    const double longRate = std::pow(m_frame < 50 ? 0.9 : 0.992, fpsAdjustment);
+    const double releaseRate = std::pow(0.5, fpsAdjustment);
+    for (std::size_t band = 0; band < m_average.size(); ++band) {
+        m_average[band] *= releaseRate;
+        m_longAverage[band] *= longRate;
+    }
+}
+
 Result Analyzer::analyze(const Samples &samples, double gain, double elapsedSeconds)
 {
     Result result;

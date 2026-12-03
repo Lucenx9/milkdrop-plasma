@@ -17,6 +17,14 @@ Item {
     readonly property bool active: running && supported && visible
         && Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
     property real renderScale: 1
+    // 0 follows the screen refresh rate. A larger value limits the engine frames each second.
+    property int maxFps: 0
+    readonly property bool throttled: maxFps > 0
+    // Round the corners in the comp pass, in pixels. Therefore, no extra layer is necessary for a mask.
+    property real cornerRadius: 0
+    // A layer that is not live keeps its texture when it has no source. Therefore, a throttled view
+    // becomes live and does one more grab before it releases the source.
+    property bool keepHistory: false
     property int presetIndex: 0
     property real blendSeconds: 2.7
     property bool reduceFlashing: false
@@ -37,6 +45,9 @@ Item {
     onAnalyzerChanged: player.readAudio()
     onIdleChanged: player.readAudio()
     onActiveChanged: {
+        keepHistory = !active && throttled
+        if (keepHistory)
+            feedback.scheduleUpdate()
         if (active)
             player.readAudio()
         else if (player.outgoing)
@@ -51,7 +62,6 @@ Item {
         property var current: null
         property var outgoing: null
         property var queued: null
-        property var targetState: null
         property var state: Runtime.base({})
         property var audio: null
         property real time: 0
@@ -148,28 +158,39 @@ Item {
                         mid_att: a.mid_att, treb_att: a.treb_att,
                         progress: blend > 0 ? Math.min(1, (time - current.start) / blend) : 1 }
             const fraction = t.progress
-            targetState = Runtime.evaluate(current, Object.freeze(t))
-            if (outgoing && fraction < 1) {
-                const oldTime = Object.assign({}, t, { progress: outgoing.duration > 0
-                    ? Math.min(1, (time - outgoing.start) / outgoing.duration) : 1 })
-                oldState = Runtime.evaluate(outgoing, Object.freeze(oldTime))
-                blendProgress = fraction
-                state = Runtime.mix(oldState, targetState, fraction)
-            } else {
-                outgoing = null
-                oldState = null
-                blendProgress = 1
-                state = targetState
-                if (queued) {
-                    startTransition(queued.index, queued.duration)
-                    queued = null
-                }
-            }
+            const target = Runtime.evaluate(current, Object.freeze(t))
+            const previous = outgoing && fraction < 1 ? evaluateOutgoing(t) : null
+            // Set each output one time. Then the bindings do not calculate stale values.
+            incoming.update(target, time, frameStep)
+            if (previous)
+                previousWarp.update(previous, time, frameStep)
+            oldState = previous
+            blendProgress = previous ? fraction : 1
+            state = previous ? Runtime.mix(previous, target, fraction) : target
+            if (!previous)
+                finishTransition()
+            comp.updateTint(state.shader, time)
             wave.draw(state, a, time)
+        }
+
+        function evaluateOutgoing(t) {
+            const oldTime = Object.assign({}, t, { progress: outgoing.duration > 0
+                ? Math.min(1, (time - outgoing.start) / outgoing.duration) : 1 })
+            return Runtime.evaluate(outgoing, Object.freeze(oldTime))
+        }
+
+        function finishTransition() {
+            outgoing = null
+            if (queued) {
+                startTransition(queued.index, queued.duration)
+                queued = null
+            }
         }
     }
 
     Component.onCompleted: {
+        incoming.update(player.state, 0, 1)
+        previousWarp.update(player.state, 0, 1)
         player.ready = true
         player.select(true)
         player.readAudio()
@@ -181,55 +202,74 @@ Item {
         function onUpdated() { player.readAudio() }
     }
 
+    // Native vsync runs only when uncapped, so a capped panel view does not wake the render loop on every vsync.
     FrameAnimation {
-        running: root.active
+        id: frames
+        running: root.active && !root.throttled
         onTriggered: player.tick(frameTime, smoothFrameTime)
     }
 
-    WipeNoise { id: noise }
+    Timer {
+        id: throttledFrames
+        property double lastTick: 0
+        interval: root.throttled ? Math.max(1, Math.round(1000 / root.maxFps)) : 1000
+        repeat: true
+        triggeredOnStart: true
+        running: root.active && root.throttled
+        onRunningChanged: if (running) lastTick = 0
+        onTriggered: {
+            const now = Date.now()
+            const fallback = interval / 1000
+            const raw = lastTick > 0 ? (now - lastTick) / 1000 : fallback
+            const dt = raw > 0 && raw < 0.25 ? raw : fallback
+            lastTick = now
+            player.tick(dt, dt)
+            feedback.scheduleUpdate()
+            if (waveSampler.item)
+                waveSampler.item.scheduleUpdate()
+        }
+    }
+
+    WipeNoise {
+        id: noise
+        onDrawn: noiseSampler.scheduleUpdate()
+    }
 
     ShaderEffectSource {
         id: noiseSampler
         sourceItem: noise
         hideSource: true
         visible: false
-        live: root.active
+        live: false
         smooth: true
     }
 
-    ShaderEffectSource {
+    // Create the additive wave layer only while needed so a capped view releases its texture.
+    Loader {
         id: waveSampler
-        sourceItem: player.state.waveAdditive > 0 ? wave : null
-        hideSource: true
-        visible: false
-        live: root.active
-        smooth: true
-        textureSize: feedback.textureSize
+        active: root.active && player.state.waveAdditive > 0
+        sourceComponent: ShaderEffectSource {
+            sourceItem: wave
+            hideSource: true
+            visible: false
+            live: !root.throttled
+            smooth: true
+            textureSize: feedback.textureSize
+        }
     }
 
-    WarpParameters {
-        id: incoming
-        state: player.targetState || player.state
-        time: player.time
-        step30: player.frameStep
-    }
-
-    WarpParameters {
-        id: previousWarp
-        readonly property var neutral: Runtime.base({})
-        state: player.oldState || neutral
-        time: player.oldState ? player.time : 0
-        step30: player.oldState ? player.frameStep : 1
-    }
+    WarpParameters { id: incoming }
+    WarpParameters { id: previousWarp }
 
     Item {
         id: scene
         anchors.fill: parent
+        visible: root.active || root.keepHistory
 
         ShaderEffect {
             anchors.fill: parent
             readonly property var history: feedback
-            readonly property var waveImage: waveSampler
+            readonly property var waveImage: waveSampler.item || noiseSampler
             readonly property var noiseMap: noiseSampler
             readonly property real longSide: Math.max(width, height, 1)
             readonly property vector4d viewport: Qt.vector4d(Math.max(1, width) / longSide,
@@ -270,13 +310,14 @@ Item {
         }
     }
 
+    // A stopped view releases the feedback texture. A throttled view grabs one frame for each engine frame.
     ShaderEffectSource {
         id: feedback
         anchors.fill: parent
-        sourceItem: scene
+        sourceItem: root.active || root.keepHistory ? scene : null
         recursive: true
         wrapMode: ShaderEffectSource.Repeat
-        live: root.active
+        live: !(root.active && root.throttled)
         hideSource: true
         visible: false
         smooth: true
@@ -284,9 +325,11 @@ Item {
         readonly property real scaleFactor: Runtime.bounded(root.renderScale, 0.1, 2, 1)
         textureSize: Qt.size(Math.max(1, Math.round(width * scaleFactor)),
                              Math.max(1, Math.round(height * scaleFactor)))
+        onScheduledUpdateCompleted: if (!root.active) root.keepHistory = false
     }
 
     ShaderEffect {
+        id: comp
         anchors.fill: parent
         readonly property var source: feedback
         readonly property int orientation: Math.round(player.state.echoOrient)
@@ -295,15 +338,23 @@ Item {
         readonly property real gamma: player.state.gamma
         readonly property vector2d halfTexel: Qt.vector2d(0.5 / feedback.textureSize.width,
                                                           0.5 / feedback.textureSize.height)
-        readonly property real tintTime: player.state.shader ? player.time : 0
-        readonly property vector3d topLeft: Runtime.cornerTint(0, tintTime, player.tintSeed, player.state.shader)
-        readonly property vector3d topRight: Runtime.cornerTint(1, tintTime, player.tintSeed, player.state.shader)
-        readonly property vector3d bottomLeft: Runtime.cornerTint(2, tintTime, player.tintSeed, player.state.shader)
-        readonly property vector3d bottomRight: Runtime.cornerTint(3, tintTime, player.tintSeed, player.state.shader)
+        property vector3d topLeft: Qt.vector3d(1, 1, 1)
+        property vector3d topRight: Qt.vector3d(1, 1, 1)
+        property vector3d bottomLeft: Qt.vector3d(1, 1, 1)
+        property vector3d bottomRight: Qt.vector3d(1, 1, 1)
         // With reduceFlashing, a preset equation cannot switch brighten, solarize or invert on the beat.
         readonly property var steady: root.reduceFlashing && player.current ? player.current.base : player.state
         readonly property vector4d effects: Qt.vector4d(steady.brighten, player.state.darken,
                                                          steady.solarize, steady.invert)
+        readonly property vector3d surface: Qt.vector3d(width, height, Math.min(root.cornerRadius, width / 2, height / 2))
         fragmentShader: "../../shaders/comp.frag.qsb"
+
+        function updateTint(amount, time) {
+            const seed = player.tintSeed
+            topLeft = Runtime.cornerTint(0, time, seed, amount)
+            topRight = Runtime.cornerTint(1, time, seed, amount)
+            bottomLeft = Runtime.cornerTint(2, time, seed, amount)
+            bottomRight = Runtime.cornerTint(3, time, seed, amount)
+        }
     }
 }

@@ -27,7 +27,7 @@ vec2 warpUV(vec2 xy, float rad, vec4 m, vec4 stretchAt, vec4 warp, vec4 f, vec4 
     float logZoom = m.x;
     if (radial.y != 0.0)
         logZoom += step30 * log2(1.0 + radial.y * sin(rad * radial.z - radial.w));
-    float invZoom = exp2(-logZoom * exp2(m.y * (rad * 2.0 - 1.0)));
+    float invZoom = m.y != 0.0 ? exp2(-logZoom * exp2(m.y * (rad * 2.0 - 1.0))) : exp2(-logZoom);
     vec2 p = xy * viewport.xy;
     if (sector > 0.0) {
         // atan needs an x that is not zero on the vertical axis.
@@ -37,12 +37,14 @@ vec2 warpUV(vec2 xy, float rad, vec4 m, vec4 stretchAt, vec4 warp, vec4 f, vec4 
     }
     p = vec2(p.x, -p.y) * (0.5 * invZoom) + 0.5;
     p = (p - stretchAt.xy) * stretchAt.zw + stretchAt.xy;
-    float t = warp.w;
-    vec2 ripple = vec2(sin(t * 0.333 + xy.x * f.x - xy.y * f.w),
-                       cos(t * 0.375 - xy.x * f.z - xy.y * f.y))
-                + vec2(cos(t * 0.753 - xy.x * f.y + xy.y * f.z),
-                       sin(t * 0.825 + xy.x * f.x + xy.y * f.w));
-    p += ripple * warp.z;
+    if (warp.z != 0.0) {
+        float t = warp.w;
+        vec2 ripple = vec2(sin(t * 0.333 + xy.x * f.x - xy.y * f.w),
+                           cos(t * 0.375 - xy.x * f.z - xy.y * f.y))
+                    + vec2(cos(t * 0.753 - xy.x * f.y + xy.y * f.z),
+                           sin(t * 0.825 + xy.x * f.x + xy.y * f.w));
+        p += ripple * warp.z;
+    }
     vec2 rot = m.zw;
     if (radial.x != 0.0) {
         float angle = radial.x * (1.0 - rad);

@@ -11,6 +11,7 @@ Kirigami.FormLayout {
     property alias cfg_reduceFlashing: reduceFlashing.checked
     property alias cfg_locked: locked.checked
     property alias cfg_showTitles: showTitles.checked
+    property int cfg_maxFps
     property real cfg_panelQuality
     property int cfg_panelRatio
     property alias cfg_sensitivity: sensitivity.value
@@ -72,6 +73,22 @@ Kirigami.FormLayout {
     QQC2.CheckBox {
         id: showTitles
         text: i18n("Show the preset name when it changes")
+    }
+
+    Kirigami.Separator {
+        Kirigami.FormData.isSection: true
+        Kirigami.FormData.label: i18n("Display")
+    }
+
+    QQC2.ComboBox {
+        Kirigami.FormData.label: i18n("Maximum frame rate:")
+        implicitContentWidthPolicy: QQC2.ComboBox.WidestText
+        readonly property var rates: [0, 60, 30]
+        model: [i18n("Screen refresh rate"), i18n("60 fps"), i18n("30 fps")]
+        currentIndex: Math.max(0, rates.indexOf(cfg_maxFps))
+        onActivated: index => cfg_maxFps = rates[index]
+        QQC2.ToolTip.text: i18n("The popup and the full screen use this limit. The panel item uses a maximum of 30 fps.")
+        QQC2.ToolTip.visible: hovered
     }
 
     Kirigami.Separator {

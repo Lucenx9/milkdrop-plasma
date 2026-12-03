@@ -5,6 +5,8 @@ Item {
 
     property bool running: true
     property real renderScale: 1
+    property int maxFps: 0
+    property real cornerRadius: 0
     readonly property bool supported: root.useImported || builtIn.supported
     readonly property string presetName: root.useImported && !importFailed ? root.presetName : builtIn.presetName
     readonly property bool importFailed: imported.status === Loader.Error || (imported.item?.failed ?? false)
@@ -17,6 +19,8 @@ Item {
         visible: !root.useImported || view.importFailed
         running: view.running && visible
         renderScale: view.renderScale
+        maxFps: view.maxFps
+        cornerRadius: view.cornerRadius
         analyzer: root.analyzer
         presetIndex: root.builtInIndex
         blendSeconds: root.pendingBlend
@@ -39,6 +43,7 @@ Item {
         readonly property bool idle: root.quiet
         readonly property real renderScale: view.renderScale
         readonly property real blendSeconds: root.importedBlend
+        readonly property int targetFps: view.maxFps
         onLoaded: {
             item.folder = Qt.binding(() => imported.folder)
             item.preset = Qt.binding(() => imported.preset)
@@ -46,6 +51,7 @@ Item {
             item.idle = Qt.binding(() => imported.idle)
             item.renderScale = Qt.binding(() => imported.renderScale)
             item.blendSeconds = Qt.binding(() => imported.blendSeconds)
+            item.targetFps = Qt.binding(() => imported.targetFps)
         }
     }
 }

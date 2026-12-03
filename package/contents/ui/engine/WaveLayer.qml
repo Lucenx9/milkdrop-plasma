@@ -186,6 +186,11 @@ Shape {
     function draw(s, audio, time) {
         mode = Math.round(s.waveMode)
         waveAlpha = opacityFor(s, audio)
+        if (waveAlpha <= 0) {
+            if (paths.length)
+                paths = []
+            return
+        }
         let lines
         if (mode >= 8)
             lines = spectrumBars(s, audio.spectrum)

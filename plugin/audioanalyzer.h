@@ -67,6 +67,9 @@ private:
     void openCapture();
     void retryCapture(const QString &error);
     void analyze();
+    AudioDsp::Result runAnalysis(const AudioDsp::Samples &samples, double elapsedSeconds);
+    void wakeOnSound();
+    void setAnalysisInterval(bool active);
     void setCaptureStatus(bool available, const QString &error);
 
     static constexpr std::chrono::milliseconds InitialRetryDelay{1000};
@@ -81,4 +84,5 @@ private:
     QTimer m_analysisTimer;
     QTimer m_retryTimer;
     std::chrono::milliseconds m_retryDelay = InitialRetryDelay;
+    double m_skippedSilence = 0;
 };

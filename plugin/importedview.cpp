@@ -1,32 +1,51 @@
 #include "importedview.h"
-#include "frameprotocol.h"
 
 #include <QDir>
-#include <QPainter>
+#include <QScreen>
+#include <QSGSimpleTextureNode>
 #include <QQuickWindow>
 #include <algorithm>
 #include <cstring>
 #include <utility>
+#include <fcntl.h>
+#include <cerrno>
 
 using namespace FrameProtocol;
 
 ImportedView::ImportedView(QQuickItem *parent)
-    : QQuickPaintedItem(parent)
+    : QQuickItem(parent)
 {
-    setOpaquePainting(true);
-    m_tick.setInterval(1000 / Fps);
+    setFlag(ItemHasContents, true);
+    if (m_sharedFrame.pixels()) {
+        m_process->setChildProcessModifier([fd = m_sharedFrame.handle(), process = m_process] {
+            if (fcntl(fd, F_SETFD, 0) < 0) {
+                process->failChildProcessModifier("fcntl", errno);
+            }
+        });
+    }
+    m_tick.setSingleShot(true);
+    m_tick.setTimerType(Qt::PreciseTimer);
     m_deadline.setSingleShot(true);
     m_deadline.setInterval(12000);
     m_retry.setSingleShot(true);
     m_retry.setInterval(1000);
-    connect(&m_tick, &QTimer::timeout, this, &ImportedView::requestFrame);
+    connect(&m_tick, &QChronoTimer::timeout, this, &ImportedView::requestFrame);
     connect(&m_deadline, &QTimer::timeout, this, &ImportedView::fail);
-    connect(&m_retry, &QTimer::timeout, this, [this] { m_tick.start(); });
+    connect(&m_retry, &QTimer::timeout, this, [this] {
+        m_sharedFrame.reset();
+        m_process->setChildProcessModifier({});
+        setStatus(Loading);
+        scheduleFrame();
+    });
+    connect(this, &QQuickItem::windowChanged, this, &ImportedView::wakeForSurface);
+    connect(this, &QQuickItem::widthChanged, this, &ImportedView::wakeForSurface);
+    connect(this, &QQuickItem::heightChanged, this, &ImportedView::wakeForSurface);
+    connect(m_process, &QProcess::started, this, &ImportedView::requestFrame);
     connect(m_process, &QProcess::readyReadStandardOutput, this, &ImportedView::receiveFrame);
     connect(m_process, &QProcess::readyReadStandardError, this, [this] { m_process->readAllStandardError(); });
     connect(m_process, &QProcess::errorOccurred, this, &ImportedView::fail);
     connect(m_process, &QProcess::finished, this, [this] {
-        if (m_tick.isActive()) {
+        if (m_status != PresetFailed) {
             fail();
         }
     });
@@ -35,7 +54,7 @@ ImportedView::ImportedView(QQuickItem *parent)
         m_retryAvailable = true;
         if (isComponentComplete()) {
             setStatus(Loading);
-            m_tick.start();
+            scheduleFrame();
         }
     });
 }
@@ -53,16 +72,61 @@ ImportedView::~ImportedView()
 
 void ImportedView::componentComplete()
 {
-    QQuickPaintedItem::componentComplete();
+    QQuickItem::componentComplete();
+    scheduleFrame();
+}
+
+void ImportedView::scheduleFrame(std::chrono::nanoseconds delay)
+{
+    m_tick.setInterval(delay);
     m_tick.start();
 }
 
-void ImportedView::paint(QPainter *painter)
+void ImportedView::wakeForSurface()
 {
-    painter->fillRect(boundingRect(), Qt::black);
-    if (!m_frame.isNull()) {
-        painter->drawImage(boundingRect(), m_frame);
+    if (m_waitingForSurface) {
+        scheduleFrame();
     }
+}
+
+int ImportedView::frameRate() const
+{
+    const auto *screen = window() ? window()->screen() : nullptr;
+    return effectiveFps(m_targetFps, screen ? screen->refreshRate() : 0);
+}
+
+void ImportedView::setTargetFps(int target)
+{
+    const int fps = target == 0 ? 0 : std::clamp(target, 1, MaximumFps);
+    if (std::exchange(m_targetFps, fps) != fps) {
+        if (m_tick.isActive() && m_requestClock.isValid()) {
+            scheduleFrame(nextFrameDelay(frameRate(), m_requestClock.durationElapsed()));
+        }
+        emit targetFpsChanged();
+    }
+}
+
+QSGNode *ImportedView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *)
+{
+    auto *node = static_cast<QSGSimpleTextureNode *>(oldNode);
+    if (m_frame.isNull()) {
+        return node;
+    }
+    if (!node || m_frameDirty) {
+        auto *texture = window()->createTextureFromImage(m_frame, QQuickWindow::TextureIsOpaque);
+        if (!texture) {
+            return node;
+        }
+        if (!node) {
+            node = new QSGSimpleTextureNode;
+            node->setOwnsTexture(true);
+            node->setFiltering(QSGTexture::Linear);
+        }
+        node->setTexture(texture);
+        m_frameDirty = false;
+    }
+    node->setRect(boundingRect());
+    return node;
 }
 
 void ImportedView::requestFrame()
@@ -70,7 +134,8 @@ void ImportedView::requestFrame()
     if (m_pending || m_preset.isEmpty()) {
         return;
     }
-    if (!window() || boundingRect().isEmpty()) {
+    m_waitingForSurface = !window() || boundingRect().isEmpty();
+    if (m_waitingForSurface) {
         return;
     }
     if (!processReady()) {
@@ -82,6 +147,7 @@ void ImportedView::requestFrame()
     m_pending = true;
     m_deadline.start();
     const auto request = frameRequest();
+    m_requestClock.start();
     if (m_process->write(request) != request.size()) {
         fail();
     }
@@ -91,8 +157,13 @@ bool ImportedView::processReady()
 {
     if (m_process->state() == QProcess::NotRunning) {
         m_response.resetStatus();
-        m_process->start(m_program.toLocalFile(), QStringList{});
+        QStringList arguments;
+        if (m_sharedFrame.pixels()) {
+            arguments << QStringLiteral("--shm-fd") << QString::number(m_sharedFrame.handle());
+        }
         m_deadline.start();
+        m_process->start(m_program.toLocalFile(), arguments);
+        return false;
     }
     return m_process->state() == QProcess::Running;
 }
@@ -108,6 +179,7 @@ QSize ImportedView::renderSize() const
 QByteArray ImportedView::frameRequest() const
 {
     Request frame;
+    frame.fps = frameRate();
     frame.size = m_requestedSize;
     frame.preset = m_requestedPreset;
     frame.collection = QDir::cleanPath(m_folder.toLocalFile());
@@ -128,47 +200,76 @@ QByteArray ImportedView::frameRequest() const
 
 bool ImportedView::receiveHeader()
 {
-    if (m_responseSize >= 0) {
+    if (m_haveHeader) {
         return true;
     }
-    if (m_process->bytesAvailable() < qsizetype(sizeof(quint8) + sizeof(quint32))) {
+    if (m_process->bytesAvailable() < Response::HeaderBytes) {
         return false;
     }
-    quint32 length = 0;
-    m_response >> m_result >> length;
-    const qsizetype expected = qsizetype(m_requestedSize.width()) * m_requestedSize.height() * BytesPerPixel;
-    if (length != (isFrame(Result(m_result)) ? expected : 0)) {
+    m_response >> m_header;
+    if (m_response.status() != QDataStream::Ok || !m_header.isValid(m_requestedSize)) {
         fail();
         return false;
     }
-    m_responseSize = length;
+    m_haveHeader = true;
+    return true;
+}
+
+bool ImportedView::readPixels()
+{
+    if (!m_sharedFrame.pixels() && m_process->bytesAvailable() < m_header.length) {
+        return false;
+    }
+    // A texture can keep its source image after the scene graph releases the GUI thread.
+    if (m_backFrame.size() != m_requestedSize || !m_backFrame.isDetached()) {
+        m_backFrame = QImage(m_requestedSize, QImage::Format_RGBX8888);
+    }
+    if (m_backFrame.isNull()) {
+        fail();
+        return false;
+    }
+    if (m_sharedFrame.pixels()) {
+        std::memcpy(m_backFrame.bits(), m_sharedFrame.pixels(), m_header.length);
+    } else if (m_process->read(reinterpret_cast<char *>(m_backFrame.bits()), m_header.length) != m_header.length) {
+        fail();
+        return false;
+    }
     return true;
 }
 
 void ImportedView::receiveFrame()
 {
-    if (!receiveHeader() || m_process->bytesAvailable() < m_responseSize) {
+    if (!m_pending || !receiveHeader()) {
         return;
     }
-    const QByteArray pixels = m_process->read(std::exchange(m_responseSize, -1));
+    if (isFrame(m_header.result) && !readPixels()) {
+        return;
+    }
+    m_haveHeader = false;
     m_pending = false;
     m_deadline.stop();
+    finishFrame();
+}
+
+void ImportedView::finishFrame()
+{
     if (m_requestedPreset != m_preset) {
+        scheduleFrame();
         return;
     }
-    if (m_result == PresetError) {
-        m_tick.stop();
+    if (m_header.result == PresetError) {
         setStatus(PresetFailed);
         return;
     }
-    if (!isFrame(Result(m_result))) {
+    if (m_header.result == EngineError) {
         fail();
         return;
     }
-    m_frame = QImage(m_requestedSize, QImage::Format_RGBX8888);
-    std::memcpy(m_frame.bits(), pixels.constData(), pixels.size());
-    setStatus(m_result == ApproximateFrame ? Approximate : Ready);
+    m_frame.swap(m_backFrame);
+    m_frameDirty = true;
+    setStatus(m_header.result == ApproximateFrame ? Approximate : Ready);
     update();
+    scheduleFrame(nextFrameDelay(frameRate(), m_requestClock.durationElapsed()));
 }
 
 void ImportedView::setStatus(Status status)
@@ -180,6 +281,9 @@ void ImportedView::setStatus(Status status)
 
 void ImportedView::fail()
 {
+    if (m_status == RendererFailed) {
+        return;
+    }
     stop();
     setStatus(RendererFailed);
     if (std::exchange(m_retryAvailable, false)) {
@@ -190,9 +294,10 @@ void ImportedView::fail()
 void ImportedView::stop()
 {
     m_tick.stop();
+    m_waitingForSurface = false;
     m_deadline.stop();
     m_pending = false;
-    m_responseSize = -1;
+    m_haveHeader = false;
     if (m_process->state() != QProcess::NotRunning) {
         m_process->kill();
     }

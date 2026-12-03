@@ -10,13 +10,11 @@
 #include <cmath>
 #include <cstring>
 #include <numbers>
-#include <vector>
 
 namespace
 {
 using namespace FrameProtocol;
 constexpr qsizetype MaximumPresetBytes = 32 * 1024 * 1024;
-constexpr int SamplesPerFrame = AudioDsp::SampleRate / Fps;
 
 QString textureFolder(const QString &preset, const QString &collection)
 {
@@ -45,16 +43,15 @@ QByteArray readPreset(const QString &preset)
     return data.size() <= MaximumPresetBytes ? data : QByteArray{};
 }
 
-std::vector<float> syntheticAudio(quint32 frame)
+void syntheticAudio(std::vector<float> &samples, quint64 firstSample, int count)
 {
-    std::vector<float> samples(SamplesPerFrame * AudioChannels);
-    for (int i = 0; i < SamplesPerFrame; ++i) {
-        const double t = (double(frame) * SamplesPerFrame + i) / AudioDsp::SampleRate;
+    samples.resize(count * AudioChannels);
+    for (int i = 0; i < count; ++i) {
+        const double t = double(firstSample + i) / AudioDsp::SampleRate;
         const double kick = 0.3 * std::exp(-11 * std::fmod(t, 0.4)) * std::sin(164 * std::numbers::pi * t);
         samples[AudioChannels * i] = kick + 0.07 * std::sin(1740 * std::numbers::pi * t);
         samples[AudioChannels * i + 1] = kick + 0.08 * std::sin(4740 * std::numbers::pi * t);
     }
-    return samples;
 }
 }
 
@@ -103,18 +100,32 @@ bool Renderer::load(const Request &request)
 bool Renderer::pushAudio(const Request &request)
 {
     if (request.synthetic) {
-        const auto samples = syntheticAudio(m_frame);
-        return lactea_push_pcm_f32(m_engine.get(), samples.data(), SamplesPerFrame, AudioChannels) == LACTEA_STATUS_OK;
+        const int count = AudioDsp::SampleRate / m_fps;
+        syntheticAudio(m_samples, m_syntheticSample, count);
+        m_syntheticSample += count;
+    } else {
+        if (request.pcm.isEmpty()) {
+            return true;
+        }
+        m_samples.resize(request.pcm.size() / sizeof(float));
+        std::memcpy(m_samples.data(), request.pcm.constData(), request.pcm.size());
+        std::ranges::transform(m_samples, m_samples.begin(), [gain = request.gain](float sample) {
+            return std::clamp(float(sample * gain), -1.0f, 1.0f);
+        });
     }
-    if (request.pcm.isEmpty()) {
+    return lactea_push_pcm_f32(m_engine.get(), m_samples.data(), m_samples.size() / AudioChannels, AudioChannels) == LACTEA_STATUS_OK;
+}
+
+bool Renderer::setFps(int fps)
+{
+    if (fps == m_fps) {
         return true;
     }
-    std::vector<float> samples(request.pcm.size() / sizeof(float));
-    std::memcpy(samples.data(), request.pcm.constData(), request.pcm.size());
-    std::ranges::transform(samples, samples.begin(), [gain = request.gain](float sample) {
-        return std::clamp(float(sample * gain), -1.0f, 1.0f);
-    });
-    return lactea_push_pcm_f32(m_engine.get(), samples.data(), samples.size() / AudioChannels, AudioChannels) == LACTEA_STATUS_OK;
+    if (lactea_set_fps(m_engine.get(), fps) != LACTEA_STATUS_OK) {
+        return false;
+    }
+    m_fps = fps;
+    return true;
 }
 
 bool Renderer::prepareSize(const QSize &size)
@@ -150,19 +161,18 @@ bool Renderer::createEngine(const QSize &size)
     return bool(m_engine);
 }
 
-Result Renderer::render(const Request &request)
+Result Renderer::render(const Request &request, uchar *pixels)
 {
-    if (!prepareSize(request.size)) {
+    if (!prepareSize(request.size) || !setFps(request.fps)) {
         return EngineError;
     }
     if (!load(request)) {
         return PresetError;
     }
     lactea_set_mouse(m_engine.get(), request.mouse.x(), request.mouse.y(), request.mouseInside, request.mousePressed);
-    pixels.resize(qsizetype(request.size.width()) * request.size.height() * BytesPerPixel);
     if (!pushAudio(request)
         || lactea_render_to_buffer(m_engine.get(), m_clock.elapsed() / 1000.0, m_frame,
-                                   reinterpret_cast<uint8_t *>(pixels.data()), pixels.size()) != LACTEA_STATUS_OK) {
+                                   pixels, frameBytes(request.size)) != LACTEA_STATUS_OK) {
         return EngineError;
     }
     ++m_frame;

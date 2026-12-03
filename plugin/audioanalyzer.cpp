@@ -22,7 +22,7 @@ namespace
 constexpr auto BufferTimeout = 250ms;
 constexpr auto MaximumRetryDelay = 10000ms;
 constexpr auto ActiveInterval = 17ms;
-constexpr auto IdleInterval = 250ms; // without samples, a slow check is sufficient to find new audio
+constexpr auto IdleInterval = 250ms;
 
 QString pipeWireError(const char *action, int result)
 {
@@ -64,6 +64,11 @@ struct AudioAnalyzer::Capture {
         spa_hook listener{};
         bool ready = false;
     };
+
+    explicit Capture(AudioAnalyzer &analyzer)
+        : owner(analyzer)
+    {
+    }
 
     ~Capture()
     {
@@ -140,6 +145,7 @@ struct AudioAnalyzer::Capture {
         bool available;
         QString error;
         double level;
+        bool analyze;
     };
 
     bool hasRecentAudio() const
@@ -156,16 +162,20 @@ struct AudioAnalyzer::Capture {
         std::memcpy(static_cast<char *>(output) + tailBytes, ring.data(), (size - tail) * sizeof(AudioDsp::StereoFrame));
     }
 
-    Snapshot snapshot(AudioDsp::Samples &samples)
+    Snapshot snapshot(AudioDsp::Samples &samples, double previousLevel)
     {
         pw_thread_loop_lock(loop);
         const bool available = count != 0 && hasRecentAudio();
-        if (available) {
+        const double level = std::exchange(meter, {}).rms();
+        // The last analysis window can still contain sound after the capture meter resets.
+        const bool analyze = pacing.needsAnalysis(available, std::max(level, previousLevel), std::chrono::steady_clock::now());
+        notifyOnSound = !analyze;
+        if (analyze) {
             const auto size = std::min(count, samples.size());
             copyNewest(samples.data() + samples.size() - size, size);
         }
         const bool linked = available || std::ranges::any_of(links, [](const auto &link) { return link.second.ready; });
-        const Snapshot result{linked, available, error, std::exchange(meter, {}).rms()};
+        const Snapshot result{linked, available, error, level, analyze};
         pw_thread_loop_unlock(loop);
         return result;
     }
@@ -263,7 +273,45 @@ struct AudioAnalyzer::Capture {
         return stride < frameSize ? 0 : stride;
     }
 
-    // The chunk offset is modulo maxsize. Therefore, the valid data can continue at the start of the memory.
+    void appendSilence(std::size_t frames)
+    {
+        const auto size = std::min(frames, ring.size());
+        const auto tail = std::min(size, ring.size() - next);
+        std::fill_n(ring.begin() + next, tail, AudioDsp::StereoFrame{});
+        std::fill_n(ring.begin(), size - tail, AudioDsp::StereoFrame{});
+        next = (next + frames) % ring.size();
+        meter.addSilence(frames);
+    }
+
+    void appendFrames(std::size_t frames, auto read)
+    {
+        for (std::size_t i = 0; i < frames; ++i) {
+            const auto frame = read(i);
+            meter.add(AudioDsp::applyGain(frame[0], gain), AudioDsp::applyGain(frame[1], gain));
+            ring[next] = frame;
+            next = (next + 1) % ring.size();
+        }
+        if (notifyOnSound && meter.hasSignal()) {
+            notifyOnSound = false;
+            QMetaObject::invokeMethod(&owner, &AudioAnalyzer::wakeOnSound, Qt::QueuedConnection);
+        }
+    }
+
+    void appendSamples(const spa_data &data, std::size_t stride, std::size_t frames)
+    {
+        const auto *bytes = static_cast<const std::byte *>(data.data);
+        const auto offset = data.chunk->offset % data.maxsize;
+        if (stride == sizeof(AudioDsp::StereoFrame) && frames * stride <= data.maxsize - offset) {
+            appendFrames(frames, [=](std::size_t i) {
+                AudioDsp::StereoFrame frame;
+                std::memcpy(&frame, bytes + offset + i * stride, sizeof(frame));
+                return frame;
+            });
+        } else {
+            appendFrames(frames, [&](std::size_t i) { return AudioDsp::readFrame(bytes, data.maxsize, offset + i * stride); });
+        }
+    }
+
     void append(const spa_data &data)
     {
         const auto stride = frameStride(data);
@@ -271,18 +319,15 @@ struct AudioAnalyzer::Capture {
             return;
         }
         const auto frames = std::min(data.chunk->size, data.maxsize) / stride;
-        const auto *bytes = static_cast<const std::byte *>(data.data);
-        const bool silence = data.chunk->flags & SPA_CHUNK_FLAG_EMPTY;
-        for (std::size_t i = 0; i < frames; ++i) {
-            const auto at = data.chunk->offset + i * stride;
-            const auto frame = silence ? AudioDsp::StereoFrame{} : AudioDsp::readFrame(bytes, data.maxsize, at);
-            meter.add(AudioDsp::applyGain(frame[0], gain), AudioDsp::applyGain(frame[1], gain));
-            ring[next] = frame;
-            next = (next + 1) % ring.size();
+        if (frames == 0) {
+            return;
         }
-        if (frames != 0) {
-            markBuffer(frames);
+        if (data.chunk->flags & SPA_CHUNK_FLAG_EMPTY) {
+            appendSilence(frames);
+        } else {
+            appendSamples(data, stride, frames);
         }
+        markBuffer(frames);
     }
 
     void markBuffer(std::size_t frames)
@@ -297,6 +342,9 @@ struct AudioAnalyzer::Capture {
         lastBuffer = now;
     }
 
+    AudioAnalyzer &owner;
+    AudioDsp::AnalysisPacing pacing;
+    bool notifyOnSound = false;
     pw_thread_loop *loop = nullptr;
     pw_stream *stream = nullptr;
     pw_registry *registry = nullptr;
@@ -317,9 +365,8 @@ struct AudioAnalyzer::Capture {
 AudioAnalyzer::AudioAnalyzer(QObject *parent)
     : QObject(parent)
 {
-    m_analysisTimer.setTimerType(Qt::PreciseTimer);
     connect(&m_analysisTimer, &QTimer::timeout, this, &AudioAnalyzer::analyze);
-    m_retryTimer.setTimerType(Qt::PreciseTimer);
+    m_retryTimer.setTimerType(Qt::CoarseTimer);
     m_retryTimer.setSingleShot(true);
     connect(&m_retryTimer, &QTimer::timeout, this, &AudioAnalyzer::openCapture);
 }
@@ -346,6 +393,7 @@ void AudioAnalyzer::setActive(bool active)
         m_capture.reset();
         m_analyzer = {};
         m_result = {};
+        m_skippedSilence = 0;
         setCaptureStatus(false, {});
     }
     Q_EMIT activeChanged();
@@ -356,7 +404,7 @@ void AudioAnalyzer::setActive(bool active)
 
 void AudioAnalyzer::openCapture()
 {
-    m_capture = std::make_unique<Capture>();
+    m_capture = std::make_unique<Capture>(*this);
     m_capture->gain = m_sensitivity;
     const QString error = m_capture->start();
     if (!error.isEmpty()) {
@@ -365,7 +413,8 @@ void AudioAnalyzer::openCapture()
     }
 
     m_elapsed.start();
-    m_analysisTimer.start(ActiveInterval);
+    setAnalysisInterval(true);
+    m_analysisTimer.start();
 }
 
 void AudioAnalyzer::retryCapture(const QString &error)
@@ -379,6 +428,7 @@ void AudioAnalyzer::retryCapture(const QString &error)
     if (firstFailure) {
         m_analyzer = {};
         m_result = {};
+        m_skippedSilence = 0;
     }
     setCaptureStatus(false, error);
     if (firstFailure) {
@@ -416,24 +466,56 @@ QList<qreal> AudioAnalyzer::spectrum() const
     return {m_result.spectrum.begin(), m_result.spectrum.end()};
 }
 
+void AudioAnalyzer::setAnalysisInterval(bool active)
+{
+    const auto interval = active ? ActiveInterval : IdleInterval;
+    if (m_analysisTimer.intervalAsDuration() != interval) {
+        m_analysisTimer.setTimerType(active ? Qt::PreciseTimer : Qt::CoarseTimer);
+        m_analysisTimer.setInterval(interval);
+    }
+}
+
+void AudioAnalyzer::wakeOnSound()
+{
+    if (m_analysisTimer.isActive() && m_analysisTimer.intervalAsDuration() == IdleInterval) {
+        analyze();
+    }
+}
+
+AudioDsp::Result AudioAnalyzer::runAnalysis(const AudioDsp::Samples &samples, double elapsedSeconds)
+{
+    const double skipped = std::exchange(m_skippedSilence, 0.0);
+    if (skipped > 0) {
+        const double activeStep = std::chrono::duration<double>(ActiveInterval).count();
+        const double step = std::min(elapsedSeconds, activeStep);
+        m_analyzer.decaySilence(skipped + (elapsedSeconds - step));
+        return m_analyzer.analyze(samples, m_sensitivity, step);
+    }
+    return m_analyzer.analyze(samples, m_sensitivity, elapsedSeconds);
+}
+
 void AudioAnalyzer::analyze()
 {
     AudioDsp::Samples samples{};
-    const auto [linked, available, error, level] = m_capture->snapshot(samples);
+    const auto [linked, available, error, level, analyzeWindow] = m_capture->snapshot(samples, m_result.level);
     if (!error.isEmpty()) {
         retryCapture(error);
         return;
     }
     const double elapsedSeconds = m_elapsed.restart() / 1000.0;
+    setAnalysisInterval(analyzeWindow);
     if (!linked && !m_errorString.isEmpty()) {
-        m_analysisTimer.setInterval(IdleInterval);
         return;
     }
     if (available) {
         m_retryDelay = InitialRetryDelay;
     }
-    m_analysisTimer.setInterval(available ? ActiveInterval : IdleInterval);
-    m_result = available ? m_analyzer.analyze(samples, m_sensitivity, elapsedSeconds) : AudioDsp::Result{};
+    if (analyzeWindow) {
+        m_result = runAnalysis(samples, elapsedSeconds);
+    } else {
+        m_skippedSilence += available ? elapsedSeconds : 0.0;
+        m_result = {};
+    }
     m_result.level = std::max(m_result.level, level);
     setCaptureStatus(available, {});
     Q_EMIT updated();

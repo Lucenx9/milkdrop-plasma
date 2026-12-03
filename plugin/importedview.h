@@ -1,17 +1,19 @@
 #pragma once
 
 #include "audioanalyzer.h"
+#include "frameprotocol.h"
 
-#include <QDataStream>
+#include <QChronoTimer>
+#include <QElapsedTimer>
 #include <QImage>
 #include <QPointer>
 #include <QProcess>
-#include <QQuickPaintedItem>
+#include <QQuickItem>
 #include <QTimer>
 #include <QUrl>
 #include <QtQml/qqmlregistration.h>
 
-class ImportedView : public QQuickPaintedItem
+class ImportedView : public QQuickItem
 {
     Q_OBJECT
     QML_ELEMENT
@@ -25,6 +27,7 @@ class ImportedView : public QQuickPaintedItem
     Q_PROPERTY(QPointF mouse MEMBER m_mouse)
     Q_PROPERTY(bool mouseInside MEMBER m_mouseInside)
     Q_PROPERTY(bool mousePressed MEMBER m_mousePressed)
+    Q_PROPERTY(int targetFps READ targetFps WRITE setTargetFps NOTIFY targetFpsChanged)
     Q_PROPERTY(Status status READ status NOTIFY statusChanged)
 
 public:
@@ -34,32 +37,45 @@ public:
     explicit ImportedView(QQuickItem *parent = nullptr);
     ~ImportedView() override;
     Status status() const { return m_status; }
-    void paint(QPainter *painter) override;
+    int targetFps() const { return m_targetFps; }
+    void setTargetFps(int target);
 
 signals:
     void presetChanged();
     void statusChanged();
+    void targetFpsChanged();
 
 protected:
     void componentComplete() override;
+    QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *) override;
 
 private:
+    void wakeForSurface();
+    void finishFrame();
+    int frameRate() const;
     void requestFrame();
+    void scheduleFrame(std::chrono::nanoseconds delay = {});
     bool processReady();
     QSize renderSize() const;
     QByteArray frameRequest() const;
     void receiveFrame();
     bool receiveHeader();
+    bool readPixels();
     void setStatus(Status status);
     void fail();
     void stop();
 
     QProcess *m_process = new QProcess(this);
     QDataStream m_response{m_process};
-    QTimer m_tick;
+    QChronoTimer m_tick;
     QTimer m_deadline;
     QTimer m_retry;
+    QElapsedTimer m_requestClock;
+    FrameProtocol::SharedFrame m_sharedFrame{FrameProtocol::SharedFrame::createFile()};
     QImage m_frame;
+    QImage m_backFrame;
+    bool m_frameDirty = false;
+    int m_targetFps = FrameProtocol::Fps;
     QUrl m_program;
     QUrl m_folder;
     QPointer<AudioAnalyzer> m_analyzer;
@@ -68,9 +84,10 @@ private:
     QSize m_requestedSize;
     QPointF m_mouse;
     Status m_status = Loading;
-    qint64 m_responseSize = -1;
-    quint8 m_result = 0;
+    FrameProtocol::Response m_header;
+    bool m_haveHeader = false;
     bool m_pending = false;
+    bool m_waitingForSurface = false;
     bool m_idle = false;
     bool m_mouseInside = false;
     bool m_mousePressed = false;

@@ -13,8 +13,10 @@ Text {
     font.weight: Font.DemiBold
     elide: Text.ElideRight
     opacity: 0
+    // A transparent title keeps no shadow layer in video memory.
+    visible: opacity > 0
 
-    layer.enabled: true
+    layer.enabled: opacity > 0
     layer.effect: MultiEffect {
         shadowEnabled: true
         shadowColor: "black"
