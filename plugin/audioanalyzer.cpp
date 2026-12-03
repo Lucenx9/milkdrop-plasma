@@ -91,11 +91,17 @@ struct AudioAnalyzer::Capture {
         return result < 0 ? pipeWireError("cannot connect the capture", result) : QString{};
     }
 
-    bool snapshot(AudioDsp::Samples &samples, QString &captureError)
+    struct Snapshot {
+        bool connected;
+        bool available;
+        QString error;
+    };
+
+    Snapshot snapshot(AudioDsp::Samples &samples)
     {
         pw_thread_loop_lock(loop);
-        captureError = error;
-        const bool available = error.isEmpty() && streaming && count != 0
+        const bool connected = state == PW_STREAM_STATE_PAUSED || state == PW_STREAM_STATE_STREAMING;
+        const bool available = error.isEmpty() && state == PW_STREAM_STATE_STREAMING && count != 0
             && std::chrono::steady_clock::now() - lastBuffer < BufferTimeout;
         if (available) {
             const auto first = (next + ring.size() - count) % ring.size();
@@ -104,15 +110,16 @@ struct AudioAnalyzer::Capture {
             std::copy_n(ring.begin() + first, tail, output);
             std::copy_n(ring.begin(), count - tail, output + tail);
         }
+        const Snapshot result{connected, available, error};
         pw_thread_loop_unlock(loop);
-        return available;
+        return result;
     }
 
     static void onStateChanged(void *data, pw_stream_state previous, pw_stream_state state, const char *message)
     {
         auto &capture = *static_cast<Capture *>(data);
-        capture.streaming = state == PW_STREAM_STATE_STREAMING;
-        if (!capture.streaming) {
+        capture.state = state;
+        if (state != PW_STREAM_STATE_STREAMING) {
             capture.count = 0;
         }
         if (state == PW_STREAM_STATE_ERROR) {
@@ -182,7 +189,7 @@ struct AudioAnalyzer::Capture {
     pw_thread_loop *loop = nullptr;
     pw_stream *stream = nullptr;
     bool running = false;
-    bool streaming = false;
+    pw_stream_state state = PW_STREAM_STATE_UNCONNECTED;
     QString error;
     AudioDsp::Samples ring{};
     std::size_t next = 0;
@@ -234,8 +241,6 @@ void AudioAnalyzer::openCapture()
         return;
     }
 
-    // A new connection removes the error of the previous connection.
-    setCaptureStatus(false, {});
     m_elapsed.start();
     m_analysisTimer.start(ActiveInterval);
 }
@@ -288,14 +293,14 @@ QList<qreal> AudioAnalyzer::spectrum() const
 void AudioAnalyzer::analyze()
 {
     AudioDsp::Samples samples{};
-    QString error;
-    const bool available = m_capture->snapshot(samples, error);
+    const auto [connected, available, error] = m_capture->snapshot(samples);
     if (!error.isEmpty()) {
         retryCapture(error);
         return;
     }
     const double elapsedSeconds = m_elapsed.restart() / 1000.0;
-    if (!available && !m_errorString.isEmpty()) {
+    if (!connected && !m_errorString.isEmpty()) {
+        m_analysisTimer.setInterval(IdleInterval);
         return;
     }
     if (available) {
