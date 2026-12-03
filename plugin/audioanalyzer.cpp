@@ -139,6 +139,7 @@ struct AudioAnalyzer::Capture {
         bool linked;
         bool available;
         QString error;
+        double level;
     };
 
     bool hasRecentAudio() const
@@ -164,9 +165,16 @@ struct AudioAnalyzer::Capture {
             copyNewest(samples.data() + samples.size() - size, size);
         }
         const bool linked = available || std::ranges::any_of(links, [](const auto &link) { return link.second.ready; });
-        const Snapshot result{linked, available, error};
+        const Snapshot result{linked, available, error, std::exchange(meter, {}).rms()};
         pw_thread_loop_unlock(loop);
         return result;
+    }
+
+    void setGain(double value)
+    {
+        pw_thread_loop_lock(loop);
+        gain = value;
+        pw_thread_loop_unlock(loop);
     }
 
     QByteArray takePresetAudio()
@@ -265,9 +273,11 @@ struct AudioAnalyzer::Capture {
         const auto frames = std::min(data.chunk->size, data.maxsize) / stride;
         const auto *bytes = static_cast<const std::byte *>(data.data);
         const bool silence = data.chunk->flags & SPA_CHUNK_FLAG_EMPTY;
-        for (std::size_t i = frames - std::min(frames, ring.size()); i < frames; ++i) {
+        for (std::size_t i = 0; i < frames; ++i) {
             const auto at = data.chunk->offset + i * stride;
-            ring[next] = silence ? AudioDsp::StereoFrame{} : AudioDsp::readFrame(bytes, data.maxsize, at);
+            const auto frame = silence ? AudioDsp::StereoFrame{} : AudioDsp::readFrame(bytes, data.maxsize, at);
+            meter.add(AudioDsp::applyGain(frame[0], gain), AudioDsp::applyGain(frame[1], gain));
+            ring[next] = frame;
             next = (next + 1) % ring.size();
         }
         if (frames != 0) {
@@ -295,6 +305,8 @@ struct AudioAnalyzer::Capture {
     bool running = false;
     bool streaming = false;
     QString error;
+    double gain = 1;
+    AudioDsp::LevelMeter meter;
     std::array<AudioDsp::StereoFrame, 4096> ring{};
     std::size_t next = 0;
     std::size_t count = 0;
@@ -345,6 +357,7 @@ void AudioAnalyzer::setActive(bool active)
 void AudioAnalyzer::openCapture()
 {
     m_capture = std::make_unique<Capture>();
+    m_capture->gain = m_sensitivity;
     const QString error = m_capture->start();
     if (!error.isEmpty()) {
         retryCapture(error);
@@ -381,6 +394,9 @@ void AudioAnalyzer::setSensitivity(qreal sensitivity)
     sensitivity = std::max(qreal(0), sensitivity);
     if (m_sensitivity != sensitivity) {
         m_sensitivity = sensitivity;
+        if (m_capture) {
+            m_capture->setGain(sensitivity);
+        }
         Q_EMIT sensitivityChanged();
     }
 }
@@ -403,7 +419,7 @@ QList<qreal> AudioAnalyzer::spectrum() const
 void AudioAnalyzer::analyze()
 {
     AudioDsp::Samples samples{};
-    const auto [linked, available, error] = m_capture->snapshot(samples);
+    const auto [linked, available, error, level] = m_capture->snapshot(samples);
     if (!error.isEmpty()) {
         retryCapture(error);
         return;
@@ -418,6 +434,7 @@ void AudioAnalyzer::analyze()
     }
     m_analysisTimer.setInterval(available ? ActiveInterval : IdleInterval);
     m_result = available ? m_analyzer.analyze(samples, m_sensitivity, elapsedSeconds) : AudioDsp::Result{};
+    m_result.level = std::max(m_result.level, level);
     setCaptureStatus(available, {});
     Q_EMIT updated();
 }

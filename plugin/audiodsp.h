@@ -27,6 +27,19 @@ struct Result {
 // `size` must be at least the size of one frame.
 StereoFrame readFrame(const std::byte *ring, std::size_t size, std::size_t at);
 
+double applyGain(float sample, double gain);
+
+class LevelMeter
+{
+public:
+    void add(double left, double right);
+    double rms() const;
+
+private:
+    double m_sumSquares = 0;
+    std::size_t m_frames = 0;
+};
+
 class Analyzer
 {
 public:

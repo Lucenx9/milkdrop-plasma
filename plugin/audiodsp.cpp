@@ -62,23 +62,20 @@ void readWindow(const Samples &samples, double gain, FrequencyBins &bins, Result
         return weights;
     }();
 
-    double sumSquares = 0;
-    const auto applyGain = [gain](float sample) {
-        return std::isfinite(sample) ? std::clamp(sample * gain, -1.0, 1.0) : 0.0;
-    };
-    double filteredLeft = applyGain(samples.front()[0]);
-    double filteredRight = applyGain(samples.front()[1]);
+    LevelMeter meter;
+    double filteredLeft = applyGain(samples.front()[0], gain);
+    double filteredRight = applyGain(samples.front()[1], gain);
     for (std::size_t i = 0; i < WindowSize; ++i) {
-        const double left = applyGain(samples[i][0]);
-        const double right = applyGain(samples[i][1]);
-        sumSquares += left * left + right * right;
+        const double left = applyGain(samples[i][0], gain);
+        const double right = applyGain(samples[i][1], gain);
+        meter.add(left, right);
         bins[i] = left * window[i];
         filteredLeft = std::lerp(left, filteredLeft, 0.75);
         filteredRight = std::lerp(right, filteredRight, 0.75);
         result.waveformLeft[i / WaveformGroup] += filteredLeft / WaveformGroup;
         result.waveformRight[i / WaveformGroup] += filteredRight / WaveformGroup;
     }
-    result.level = std::sqrt(sumSquares / (2 * WindowSize));
+    result.level = meter.rms();
 }
 }
 
@@ -91,6 +88,22 @@ StereoFrame readFrame(const std::byte *ring, std::size_t size, std::size_t at)
     std::memcpy(output, ring + at, head);
     std::memcpy(output + head, ring, sizeof(frame) - head);
     return frame;
+}
+
+double applyGain(float sample, double gain)
+{
+    return std::isfinite(sample) ? std::clamp(sample * gain, -1.0, 1.0) : 0.0;
+}
+
+void LevelMeter::add(double left, double right)
+{
+    m_sumSquares += left * left + right * right;
+    ++m_frames;
+}
+
+double LevelMeter::rms() const
+{
+    return m_frames == 0 ? 0 : std::sqrt(m_sumSquares / (2 * m_frames));
 }
 
 Result Analyzer::analyze(const Samples &samples, double gain, double elapsedSeconds)
