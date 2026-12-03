@@ -226,7 +226,10 @@ Item {
             readonly property real progress: player.blendProgress
             readonly property real additive: player.state.waveAdditive
             readonly property real wrapMode: Math.round(player.state.wrap)
+            readonly property real step30: player.frameStep
             readonly property vector4d motion: incoming.motion
+            readonly property vector4d radialMotion: incoming.radialMotion
+            readonly property real foldSector: incoming.foldSector
             readonly property vector4d stretch: incoming.stretch
             readonly property vector4d drift: incoming.drift
             readonly property vector4d frequency: incoming.frequency
@@ -234,6 +237,8 @@ Item {
             readonly property vector4d outerColor: incoming.outer
             readonly property vector4d innerColor: incoming.inner
             readonly property vector4d oldMotion: previousWarp.motion
+            readonly property vector4d oldRadialMotion: previousWarp.radialMotion
+            readonly property real oldFoldSector: previousWarp.foldSector
             readonly property vector4d oldStretch: previousWarp.stretch
             readonly property vector4d oldDrift: previousWarp.drift
             readonly property vector4d oldFrequency: previousWarp.frequency

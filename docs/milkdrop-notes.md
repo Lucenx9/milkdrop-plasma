@@ -55,6 +55,32 @@ Repeat gives the classic tiled feedback.
 The original presets use rates for each frame at 30 fps.
 Therefore, the engine multiplies the rates for each frame (rot, dx, dy, and zoom through pow) by `30/fps`.
 
+### Motion for each pixel
+
+MilkDrop calculates `rad` and `ang` from the aspect-corrected coordinates.
+The angle starts at the right and increases counterclockwise.
+The vertex equations can change `rot` and `zoom` before the warp calculation.
+[Grid coordinates](https://github.com/milkdrop2077/MilkDrop3/blob/main/code/vis_milk2/plugin.cpp#L2283-L2293)
+and [vertex equations](https://github.com/milkdrop2077/MilkDrop3/blob/main/code/vis_milk2/milkdropfs.cpp#L1749-L1792).
+
+- **Swirl** adds `swirl * (1 - rad)` to `rot`.
+- **Angular fold** mirrors `ang` within each of `fold` equal sectors around the image center.
+- **Radial ripple** adds `ripple * sin(rad * rippleFreq - time * rippleSpeed)` to `zoom` before the radial zoom curve.
+
+The engine applies the same `30/fps` scale to the changes in rotation and zoom.
+It calculates the effects for both presets during a blend.
+
+### Preset memory
+
+MilkDrop saves `q1` through `q32` after the preset initialization code.
+It loads those values before each frame and gives the frame results to the vertex equations.
+[Initialization](https://github.com/milkdrop2077/MilkDrop3/blob/main/code/vis_milk2/state.cpp#L1680-L1690)
+and [frame setup](https://github.com/milkdrop2077/MilkDrop3/blob/main/code/vis_milk2/milkdropfs.cpp#L481-L494).
+[Copy to vertex equations](https://github.com/milkdrop2077/MilkDrop3/blob/main/code/vis_milk2/milkdropfs.cpp#L672-L674).
+
+This widget keeps changes to `q` between frames.
+Each preset starts with an empty `q` and can set its initial values with `init(q)`.
+
 ## Blend between presets (`plugin.cpp:7043 RandomizeBlendPattern`, `milkdropfs.cpp:1846`)
 
 The blend is different for each pixel. It is not a global crossfade.
@@ -123,6 +149,6 @@ The modes:
 
 - Custom shapes. These are textured polygons that read the previous frame. They give the kaleidoscope effect.
 - Motion vectors.
-- Equations for each pixel that the user writes.
+- Custom equations that run for each pixel.
 - A parser for `.milk` files.
 - Double presets from MilkDrop3.

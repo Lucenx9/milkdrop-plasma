@@ -4,6 +4,8 @@
 var fields = {
     decay: [0.97, 0.8, 1], zoom: [1.01, 0.5, 2], zoomExp: [1, 0.1, 5],
     rot: [0, -0.5, 0.5], warp: [0, 0, 2], warpSpeed: [1, -6, 6], warpScale: [1, 0.1, 8],
+    swirl: [0, -0.5, 0.5], fold: [0, 0, 16],
+    ripple: [0, 0, 0.25], rippleFreq: [16, 0, 64], rippleSpeed: [3, -20, 20],
     dx: [0, -0.25, 0.25], dy: [0, -0.25, 0.25], cx: [0.5, 0, 1], cy: [0.5, 0, 1],
     sx: [1, 0.5, 2], sy: [1, 0.5, 2], wrap: [1, 0, 1], obSize: [0, 0, 0.25],
     obR: [0, 0, 1], obG: [0, 0, 1], obB: [0, 0, 1], obA: [0, 0, 1],
@@ -46,7 +48,19 @@ function base(preset) {
 }
 
 function enter(preset, time, duration) {
-    return { preset: preset, base: base(preset), start: time, duration: duration, failed: false }
+    var entry = { preset: preset, base: base(preset), q: {}, start: time, duration: duration, failed: false }
+    try {
+        if (preset.init)
+            preset.init(entry.q)
+    } catch (error) {
+        fail(entry, error)
+    }
+    return entry
+}
+
+function fail(entry, error) {
+    entry.failed = true
+    console.warn("MilkDrop preset", entry.preset.name, error)
 }
 
 function evaluate(entry, audio) {
@@ -54,10 +68,9 @@ function evaluate(entry, audio) {
         return entry.base
     var state = Object.assign({}, entry.base)
     try {
-        entry.preset.perFrame(state, audio)
+        entry.preset.perFrame(state, audio, entry.q)
     } catch (error) {
-        entry.failed = true
-        console.warn("MilkDrop preset", entry.preset.name, error)
+        fail(entry, error)
         return entry.base
     }
     for (var key of keys) {

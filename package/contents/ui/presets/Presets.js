@@ -10,6 +10,9 @@ var presets = [
         decay: 0.985,
         zoom: 1.006,
         zoomExp: 0.9,
+        ripple: 0.018,
+        rippleFreq: 22,
+        rippleSpeed: 4.5,
         rot: 0.0,
         warp: 0.95,
         warpSpeed: 0.35,
@@ -134,6 +137,7 @@ var presets = [
         zoom: 1.045,
         zoomExp: 1.8,
         rot: 0.045,
+        swirl: 0.11,
         warp: 0.75,
         warpSpeed: 1.6,
         warpScale: 1.2,
@@ -371,7 +375,7 @@ var presets = [
         }
     },
 
-    // 7. Aggressive: an irregular XY scope. Loud bass inverts the colors.
+    // 7. The XY scope changes color as the bass level increases.
     {
         name: "Jawbreaker static",
         decay: 0.90,
@@ -419,7 +423,8 @@ var presets = [
         brighten: 0,
         darken: 0,
         solarize: 0,
-        perFrame: function (s, t) {
+        init: function (q) { q.beat = 0; },
+        perFrame: function (s, t, q) {
             var b = (t.bass_att < 3.0 ? t.bass_att : 3.0) - 1.0;
             var tr = (t.treb < 3.0 ? t.treb : 3.0) - 1.0;
             var bp = b > 0 ? b : 0;
@@ -427,7 +432,9 @@ var presets = [
             s.zoom = 1.032 + 0.05 * bp;
             s.rot = 0.055 * Math.sin(t.time * 1.4) * (0.7 + 0.6 * tp);
             s.warp = 1.35 + 0.85 * bp;
-            s.invert = t.bass > 1.6 ? 1 : 0;
+            var beat = Math.min(1, Math.max(0, t.bass - 1.25));
+            q.beat += (beat - q.beat) * (1 - Math.pow(0.8, 30 / t.fps));
+            s.invert = 0.45 * q.beat;
             s.waveThick = 3.0 + 1.6 * tp;
             s.shader = 0.55 + 0.3 * (tp < 1.5 ? tp : 1.5);
         }
@@ -666,7 +673,8 @@ var presets = [
         brighten: 0,
         darken: 0,
         solarize: 0,
-        perFrame: function (s, t) {
+        init: function (q) { q.beat = 0; },
+        perFrame: function (s, t, q) {
             var b = (t.bass_att < 3.0 ? t.bass_att : 3.0) - 1.0;
             var tr = (t.treb < 3.0 ? t.treb : 3.0) - 1.0;
             var bp = b > 0 ? b : 0;
@@ -675,7 +683,9 @@ var presets = [
             s.sy = 1.015 + 0.035 * bp;
             s.waveScale = 1.28 + 0.45 * bp;
             s.waveThick = 1.8 + 1.2 * tp;
-            s.brighten = t.treb > 1.65 ? 1 : 0;
+            var beat = Math.min(1, Math.max(0, t.treb - 1.2));
+            q.beat += (beat - q.beat) * (1 - Math.pow(0.78, 30 / t.fps));
+            s.brighten = 0.65 * q.beat;
         }
     },
 
@@ -993,6 +1003,7 @@ var presets = [
         zoom: 1.022,
         zoomExp: 1.25,
         rot: 0.025,
+        fold: 4,
         warp: 0.8,
         warpSpeed: 0.75,
         warpScale: 1.7,

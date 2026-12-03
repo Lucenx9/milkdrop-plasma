@@ -9,6 +9,10 @@ QtObject {
     readonly property real angle: state.rot * step30
     readonly property vector4d motion: Qt.vector4d(Math.log2(state.zoom) * step30, Math.log2(state.zoomExp),
                                                    Math.cos(angle), Math.sin(angle))
+    readonly property vector4d radialMotion: Qt.vector4d(state.swirl * step30, state.ripple / state.zoom,
+                                                         state.rippleFreq, time * state.rippleSpeed)
+    readonly property int folds: Math.round(state.fold)
+    readonly property real foldSector: folds > 1 ? 2 * Math.PI / folds : 0
     readonly property vector4d stretch: Qt.vector4d(state.cx, state.cy, Math.pow(state.sx, -step30),
                                                      Math.pow(state.sy, -step30))
     readonly property vector4d drift: Qt.vector4d(state.dx * step30, state.dy * step30,
