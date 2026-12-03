@@ -15,6 +15,7 @@ MouseArea {
     readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal || vertical
     // The length along the panel, as a multiple of the panel thickness.
     readonly property int ratio: Math.max(1, root.cfg.panelRatio)
+    readonly property bool active: !root.expanded && !root.fullscreen && !root.silent
     property int wheelDelta: 0
 
     Layout.preferredWidth: inPanel && !vertical ? height * ratio : -1
@@ -52,8 +53,9 @@ MouseArea {
     // Round corners, as on the other panel items. Therefore, the item looks like a part of the panel.
     Item {
         anchors.fill: parent
-        // In silence, the item stops and becomes invisible. It stays in the panel, so a click still opens the popup.
-        opacity: root.silent ? 0 : 1
+        // A stopped item (popup or full screen open, or silence) is invisible, so it shows no frozen frame.
+        // It keeps its size, so a click still opens the popup.
+        opacity: compact.active ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
         layer.enabled: true
         layer.effect: MultiEffect {
@@ -76,7 +78,7 @@ MouseArea {
             blendSeconds: root.pendingBlend
             idle: root.quiet
             reduceFlashing: root.cfg.reduceFlashing
-            running: !root.expanded && !root.fullscreen && !root.silent
+            running: compact.active
             onPresetNamesChanged: root.setPresetNames(presetNames)
             Component.onCompleted: root.setPresetNames(presetNames)
         }
