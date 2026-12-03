@@ -53,6 +53,25 @@ PlasmoidItem {
     property bool quiet: false // no sound for 2 s: the engine shows the synthetic audio
     readonly property bool canAdvance: !browsingPresets && (!silent || expanded || fullscreen)
 
+    readonly property bool musicMode: cfg.musicScenes && analyzer !== null
+    property Item musicView: null
+
+    Loader {
+        id: musicDirector
+        active: root.musicMode
+        readonly property bool listening: active && root.analyzer.available && !root.quiet && root.musicView !== null
+            && root.cfg.autoAdvance > 0 && !root.cfg.locked && !root.browsingPresets
+            && !root.catalog?.scanning && !root.pendingImport && root.presetCount > 1
+        readonly property string rotation: !active ? "" : root.useFavorites
+            ? JSON.stringify(root.favoriteEntries.map(entry => entry.key))
+            : (root.useImported ? "file:" + root.cfg.presetFolder : "builtin:")
+        onRotationChanged: item?.reset()
+        onListeningChanged: if (!listening) item?.pause()
+        source: "engine/MusicDirector.qml"
+    }
+
+    onActiveIndexChanged: musicDirector.item?.selected(activeIndex)
+
     property var history: []
     property real cutThreshold: 5.0
     property double lastUpdate: 0
@@ -314,7 +333,10 @@ PlasmoidItem {
 
     Connections {
         target: root.catalog
-        function onPresetsChanged() { root.selectCatalogPreset() }
+        function onPresetsChanged() {
+            musicDirector.item?.reset()
+            root.selectCatalogPreset()
+        }
     }
 
     // The popup and the full-screen window use this function. It returns true if it used the key.
@@ -365,12 +387,18 @@ PlasmoidItem {
             const now = Date.now()
             const dt = root.lastUpdate > 0 ? Math.max(0, (now - root.lastUpdate) / 1000) : 0
             root.lastUpdate = now
+            const hadSound = root.hasSound
             root.hasSound = a.level > 0.004
             if (root.hasSound) {
                 root.quiet = false
                 root.silent = false
             }
-            root.hardCutCheck(a.bass + a.mid + a.treb, dt)
+            if (root.musicMode) {
+                if (musicDirector.listening && root.hasSound)
+                    musicDirector.item?.listen(a, hadSound ? Math.min(dt, 0.25) : 0)
+            } else {
+                root.hardCutCheck(a.bass + a.mid + a.treb, dt)
+            }
         }
     }
 
@@ -410,7 +438,7 @@ PlasmoidItem {
         }
         interval: (root.cfg.autoAdvance + jitter) * 1000
         repeat: true
-        running: root.cfg.autoAdvance > 0 && !root.cfg.locked && root.canAdvance && root.presetCount > 1
+        running: !root.musicMode && root.cfg.autoAdvance > 0 && !root.cfg.locked && root.canAdvance && root.presetCount > 1
         onTriggered: root.next(root.cfg.blendSeconds) // show() starts the timer again
     }
 

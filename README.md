@@ -158,12 +158,18 @@ You can change these settings:
 
 - The time between presets
 - The blend time
+- Match presets to music sections (off by default)
 - Random order
 - Hard cuts on loud beats
 - Reduce flashing light: beats do not invert, solarize or brighten the frame, and do not change the preset immediately
 - Preset lock and preset names
 - The quality and the size in the panel
 - The audio sensitivity
+
+Select **Match presets to music sections** to use the current preset list with captured audio.
+The widget compares volume, tone, and changes in the bass level. When a similar section returns, the widget can show its preset again.
+The time between presets sets the minimum interval. Select **Never** to stop automatic section changes.
+The widget keeps the model in memory. It does not record audio.
 
 ## Test
 

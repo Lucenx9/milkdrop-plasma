@@ -246,6 +246,22 @@ Lactea supports `.milk` and `.milk2` files. It uses a substitute for protected M
   Therefore, the excess decreases by half every 30 s. `main.qml` contains this logic.
   The lock and the setting to reduce flashing light prevent hard cuts.
 
+## Music sections
+
+The optional music mode selects presets from the current rotation. A new widget uses the classic rotation.
+Each widget keeps up to 12 sound profiles in memory. Each profile links a group of similar sounds to a preset.
+The model samples level, spectral brightness, and bass changes up to eight times each second.
+It compares the average values for each half second. A new sound must continue for at least 1.5 seconds.
+The widget also waits for the minimum time between presets.
+
+For a new section, the widget compares up to 24 other presets from the current list.
+For the first section, it also compares the current preset.
+For imported presets, a background task reads the initial settings for rotation, warp, decay, and wave color.
+These values estimate the visual effect. Preset equations can change the effect during playback.
+
+When a section returns, the widget can recall its preset. When the rotation changes, the widget clears the associations.
+The model needs an active view and captured sound. It uses the audio update signal and has no timer.
+
 ## Widget updates
 
 The native QML module checks GitHub for a stable release on Debian 13 for x86-64.
