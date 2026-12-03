@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Debian trixie has the target versions: Qt 6.8, Plasma 6.3 and PipeWire 1.4.
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 30
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install the build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git cmake ninja-build pkgconf \
+            extra-cmake-modules g++ qt6-base-dev qt6-declarative-dev qt6-shadertools-dev \
+            libplasma-dev libpipewire-0.3-dev nodejs appstream
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+
+      - name: Build the plugin and compile the shaders
+        run: cmake --build build --parallel
+
+      - name: Run the DSP test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Install to a staging directory
+        run: |
+          DESTDIR="$PWD/stage" cmake --install build
+          find stage -name qmldir -o -name '*.qsb' -o -name metadata.json | sort
+
+      - name: Check the preset syntax
+        run: node -e "global.eval(require('fs').readFileSync('package/contents/ui/presets/Presets.js','utf8').replace('.pragma library',''));if(!presets.length)process.exit(1);console.log(presets.length,'presets')"
+
+      - name: Validate the AppStream metadata
+        run: appstreamcli validate --no-net --explain build/*.appdata.xml
+
+      - name: Check the shell script
+        run: sh -n install.sh

@@ -2,6 +2,8 @@
 
 # Milkdrop Plasma
 
+[![CI](https://github.com/Lucenx9/milkdrop-plasma/actions/workflows/ci.yml/badge.svg)](https://github.com/Lucenx9/milkdrop-plasma/actions/workflows/ci.yml)
+
 Milkdrop Plasma is a widget for the KDE Plasma 6 panel.
 It shows visuals in the style of MilkDrop. The visuals move with the music that your computer plays.
 
@@ -41,7 +43,7 @@ This document uses ASD-STE100 Simplified Technical English.
 On Debian trixie, these packages supply the requirements:
 
 ```sh
-sudo apt install git cmake pkgconf extra-cmake-modules g++ qt6-base-dev qt6-declarative-dev \
+sudo apt install git cmake make pkgconf extra-cmake-modules g++ qt6-base-dev qt6-declarative-dev \
   qt6-shadertools-dev libplasma-dev libpipewire-0.3-dev
 ```
 

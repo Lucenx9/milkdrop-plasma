@@ -52,6 +52,8 @@ xvfb-run -a -s "-screen 0 1280x800x24" sh -c '
 - With no window manager, the popup is a separate X window below the viewer. Find it with `xdotool search --onlyvisible --name ""` and capture it with `import -window <id>`.
 - Look at each screenshot before you say that a visual change is complete.
 
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) does the build, `ctest`, a staged install, the preset check and the AppStream check on Debian trixie.
+
 Preset syntax check:
 
 ```sh
@@ -63,7 +65,7 @@ node -e "global.eval(require('fs').readFileSync('package/contents/ui/presets/Pre
 Use the CodeScene MCP server (`codescene`) as the authority for maintainability:
 
 1. Before each commit, run `pre_commit_code_health_safeguard` on the staged files.
-2. Before a PR, run `analyze_change_set` against `main`.
+2. Before you open or update a pull request, run `analyze_change_set` against its base branch.
 3. If Code Health decreases, run `code_health_review`. Refactor in 3–5 small steps. After each step, run `code_health_score` again.
 4. Target Code Health 10.0 for new C++ and JavaScript code. Do not declare the work complete while a regression remains, unless the user accepts it.
 
@@ -80,12 +82,21 @@ A change that works in the popup can fail in the panel. Before you say a change 
 - Settings page (`cfg_` properties save and load), reduced motion, light and dark theme
 - Docs: [docs/architecture.md](docs/architecture.md) holds the interfaces between the audio, the engine, the presets and the interface. Change it in the same commit as the interface.
 
+## Open a pull request
+
+- **Branch.** Name each new branch `type/short-description`. Use lowercase words separated by hyphens, as in `fix/popup-focus`.
+- **Title.** Use `type(scope): description`, as in `fix(widget): restore keyboard focus`. Start the description with an English verb.
+- **Type.** Use the same type in the branch name and the title. Choose `fix`, `feat`, `docs`, `test`, `refactor`, or `chore`.
+- **Scope.** Use `audio`, `engine`, `presets`, `widget`, or `release` when one component is the focus. Use `type: description` if no single component is the focus.
+- **Body.** Use the [pull request template](.github/pull_request_template.md) to describe the change and report the checks.
+- If CodeScene reports a remaining regression, or checks zero files, state that in the verification results.
+
 ## Where code lives
 
-- `plugin/` — `AudioAnalyzer` QML module (`io.github.lucenx9.milkdrop.audio`). `audiodsp.*` holds the pure DSP that the test calls.
-- `package/contents/ui/engine/` and `package/contents/shaders/` — the render engine: warp → wave → recursive feedback → comp.
-- `package/contents/ui/presets/Presets.js` — the presets. The schema is in `docs/architecture.md` (Interface 3).
-- `package/contents/ui/*.qml`, `package/contents/config/` — panel item, popup, full screen, settings.
+- `plugin/` (scope `audio`) — `AudioAnalyzer` QML module (`io.github.lucenx9.milkdrop.audio`). `audiodsp.*` holds the pure DSP that the test calls.
+- `package/contents/ui/engine/` and `package/contents/shaders/` (scope `engine`) — the render engine: warp → wave → recursive feedback → comp.
+- `package/contents/ui/presets/Presets.js` (scope `presets`) — the presets. The schema is in `docs/architecture.md` (Interface 3).
+- `package/contents/ui/*.qml`, `package/contents/config/` (scope `widget`) — panel item, popup, full screen, settings.
 
 ## Taste
 
