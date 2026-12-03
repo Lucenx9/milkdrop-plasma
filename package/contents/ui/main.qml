@@ -173,11 +173,17 @@ PlasmoidItem {
     }
 
     Timer {
-        // In silence, only the panel item stops. The popup and the full screen continue to move.
+        // Check for silence even if the analyzer stops sending updates.
+        readonly property bool inPanel: !root.expanded && !root.fullscreen
         interval: 1000
         repeat: true
-        running: root.analyzer !== null && !root.expanded && !root.fullscreen
-        onTriggered: root.silent = Date.now() - root.lastSound > 10000
+        running: root.analyzer !== null && (!root.quiet || (inPanel && !root.silent))
+        onTriggered: {
+            const elapsed = Date.now() - root.lastSound
+            root.quiet = elapsed > 2000
+            if (inPanel)
+                root.silent = elapsed > 10000
+        }
     }
 
     Timer {
