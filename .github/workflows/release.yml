@@ -10,6 +10,9 @@ on:
 
 permissions: {}
 
+env:
+  PACKAGE_NAME: milkdrop-plasma-debian-13-x86_64
+
 defaults:
   run:
     shell: bash
@@ -115,20 +118,27 @@ jobs:
       - name: Check the shell script
         run: sh -n install.sh
 
-      - name: Package and verify the release archive
-        env:
-          ASSET_NAME: milkdrop-plasma-debian-13-x86_64.tar.gz
+      - name: Build and verify both release packages
         run: |
           install_root="$PWD/stage/usr/share/plasma/plasmoids"
+          widget=io.github.lucenx9.milkdrop
           mkdir -p dist
-          tar -C "$install_root" -czf "$PWD/dist/$ASSET_NAME" io.github.lucenx9.milkdrop
-          build/tests/widget_update_test "dist/$ASSET_NAME" "$install_root/io.github.lucenx9.milkdrop"
+          tar -C "$install_root" -czf "$PWD/dist/$PACKAGE_NAME.tar.gz" "$widget"
+          build/tests/widget_update_test "dist/$PACKAGE_NAME.tar.gz" "$install_root/$widget"
 
-      - name: Upload the release archive
+          installer="$PWD/dist/$PACKAGE_NAME.plasmoid"
+          cmake -E chdir "$install_root/$widget" cmake -E tar cf "$installer" --format=zip -- metadata.json contents
+          export XDG_DATA_HOME="$RUNNER_TEMP/install-test"
+          kpackagetool6 --type Plasma/Applet --install "$installer"
+          installed="$XDG_DATA_HOME/plasma/plasmoids/$widget"
+          diff -qr "$install_root/$widget" "$installed"
+          test -x "$installed/contents/bin/milkdrop-preset-renderer"
+
+      - name: Upload the release packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-asset
-          path: dist/milkdrop-plasma-debian-13-x86_64.tar.gz
+          path: dist/
           if-no-files-found: error
           retention-days: 1
 
@@ -140,7 +150,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download the release archive
+      - name: Download the release packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-asset
@@ -151,11 +161,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.build.outputs.tag }}
           RELEASE_COMMIT: ${{ needs.build.outputs.commit }}
-          ASSET_NAME: milkdrop-plasma-debian-13-x86_64.tar.gz
-          ASSET_PATH: dist/milkdrop-plasma-debian-13-x86_64.tar.gz
         run: |
           set -euo pipefail
-          test -f "$ASSET_PATH"
+          for extension in tar.gz plasmoid; do
+            test -s "dist/$PACKAGE_NAME.$extension"
+          done
+
+          has_packages() {
+            jq -e --arg base "$PACKAGE_NAME" \
+              '([($base + ".tar.gz"), ($base + ".plasmoid")] - [.assets[].name]) == []' >/dev/null
+          }
 
           commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)
           if [ "$commit" != "$RELEASE_COMMIT" ]; then
@@ -167,13 +182,12 @@ jobs:
           trap 'rm -f "$error_log"' EXIT
           if view_output=$(gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json isDraft,assets 2>"$error_log"); then
             is_draft=$(jq -r '.isDraft' <<< "$view_output")
-            has_asset=$(jq -r --arg name "$ASSET_NAME" '[.assets[].name] | index($name) != null' <<< "$view_output")
             if [ "$is_draft" = "false" ]; then
-              if [ "$has_asset" = "true" ]; then
-                echo "Release $RELEASE_TAG is already published with $ASSET_NAME."
+              if has_packages <<< "$view_output"; then
+                echo "Release $RELEASE_TAG contains both packages."
                 exit 0
               fi
-              echo "Error: release $RELEASE_TAG is already published without $ASSET_NAME." >&2
+              echo "Error: a package is missing from release $RELEASE_TAG." >&2
               exit 1
             fi
           else
@@ -181,23 +195,22 @@ jobs:
               cat "$error_log" >&2
               exit 1
             fi
-            # Use a draft to add the asset before GitHub locks the release.
+            # A draft accepts both packages before GitHub locks the release.
             gh release create "$RELEASE_TAG" \
               -R "$GITHUB_REPOSITORY" \
               --draft \
               --verify-tag \
               --title "$RELEASE_TAG" \
+              --notes 'On Debian 13 for x86-64, download the .plasmoid file. Open **Add Widgets** → **Get New…** → **Install Widget From Local File**.' \
               --generate-notes
           fi
 
-          gh release upload "$RELEASE_TAG" "$ASSET_PATH" \
+          gh release upload "$RELEASE_TAG" "dist/$PACKAGE_NAME.tar.gz" "dist/$PACKAGE_NAME.plasmoid" \
             -R "$GITHUB_REPOSITORY" \
             --clobber
 
-          uploaded=$(gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json assets \
-            | jq -r --arg name "$ASSET_NAME" '[.assets[].name] | index($name) != null')
-          if [ "$uploaded" != "true" ]; then
-            echo "Error: $ASSET_NAME is not attached to draft release $RELEASE_TAG." >&2
+          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json assets | has_packages; then
+            echo "Error: a package is missing from draft release $RELEASE_TAG." >&2
             exit 1
           fi
 

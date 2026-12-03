@@ -35,7 +35,31 @@ This document uses ASD-STE100 Simplified Technical English.
 
 ![The popup with its controls](assets/popup.png)
 
-## Requirements
+## Install on Debian 13 for x86-64
+
+The package includes the audio plugin, shaders and preset renderer for KDE Plasma 6.
+You can install it from the panel without Git, a compiler or administrator access.
+The widget uses PipeWire for audio and a GPU driver for the visuals. Imported presets require Vulkan.
+
+1. [Download the Milkdrop Plasma widget (.plasmoid).](https://github.com/Lucenx9/milkdrop-plasma/releases/latest/download/milkdrop-plasma-debian-13-x86_64.plasmoid)
+2. Open **Add Widgets** from the panel menu.
+3. Select **Get New…**.
+4. Select **Install Widget From Local File…**.
+5. Open the downloaded file.
+6. Drag **Milkdrop Plasma** to the panel.
+
+To install from a terminal, run this command in the download directory.
+
+```sh
+kpackagetool6 --type Plasma/Applet --install ./milkdrop-plasma-debian-13-x86_64.plasmoid
+```
+
+The widget uses the `.tar.gz` file from the same release for automatic updates.
+For other Linux distributions or CPU architectures, build the widget from source.
+
+## Build from source
+
+### Requirements
 
 - KDE Plasma 6.3 or later, with Qt 6.8
 - PipeWire 1.4 or later
@@ -57,11 +81,14 @@ sudo apt install git cmake make pkgconf extra-cmake-modules g++ qt6-base-dev qt6
 
 Use a Rust toolchain from 1.94 or later. [Install Rust](https://rustup.rs/)
 
-## Installation
+### Installation
 
 The installation is for your user only. `sudo` is not necessary.
 
-1. Clone the repository:
+You can download the source archive from [GitHub Releases](https://github.com/Lucenx9/milkdrop-plasma/releases/latest).
+Extract it and open a terminal in the extracted directory. Continue at step 2.
+
+1. To use Git, clone the repository:
 
    ```sh
    git clone https://github.com/Lucenx9/milkdrop-plasma.git
