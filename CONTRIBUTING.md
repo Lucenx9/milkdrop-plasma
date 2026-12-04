@@ -20,6 +20,6 @@ Keep the installer name `milkdrop-plasma-x86_64.plasmoid` for the public downloa
 Keep the update archive name `milkdrop-plasma-x86_64.tar.gz` for the widget updater.
 Include a copy named `milkdrop-plasma-debian-13-x86_64.tar.gz` for versions 0.1.0 and 0.1.1.
 The workflow tests the update archive with the widget updater.
-It installs the `.plasmoid` file on Debian 13, Fedora 44, Ubuntu 26.04 and current Arch Linux.
+It installs the `.plasmoid` file on Debian 13, Fedora 44 and 45, Ubuntu 26.04, Arch Linux and CachyOS.
 Each test loads the audio plugin and update service. It renders a preset with the software Vulkan driver.
 The workflow adds the installer and both archive names to the draft before publication.

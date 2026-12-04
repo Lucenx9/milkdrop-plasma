@@ -24,7 +24,7 @@ if(MILKDROP_IMPORT_PRESETS)
         ../plugin/updatepackage.cpp ../plugin/updaterelease.cpp ../plugin/widgetupdates.cpp ../plugin/widgetupdates.h)
     target_compile_options(widget_update_test PRIVATE -fPIC)
     target_include_directories(widget_update_test PRIVATE ../plugin)
-    target_link_libraries(widget_update_test PRIVATE Qt6::Core Qt6::Qml Qt6::Network Qt6::Concurrent LibArchive::LibArchive)
+    target_link_libraries(widget_update_test PRIVATE Qt6::Core Qt6::Qml Qt6::Network Qt6::Concurrent LibArchive::LibArchive KF6::CoreAddons)
     add_test(NAME widget_update COMMAND widget_update_test)
 endif()
 

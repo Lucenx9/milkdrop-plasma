@@ -37,7 +37,8 @@ This document uses ASD-STE100 Simplified Technical English.
 
 ## Install on x86-64 with Plasma 6
 
-The same installer supports Debian 13, Fedora KDE 44, Kubuntu 26.04 LTS and current Arch Linux on x86-64.
+The same installer supports Debian 13, Fedora KDE 44 and 45, Kubuntu 26.04 LTS and current Arch Linux on x86-64.
+Compatible derivatives can use the same installer. For example, CachyOS identifies Arch Linux as its parent in `/etc/os-release`.
 The package includes the audio plugin, shaders and preset renderer for KDE Plasma 6.
 You can install it from the panel without Git, a compiler or administrator access.
 The widget uses PipeWire for audio and a GPU driver for the visuals. Imported presets require Vulkan.
@@ -56,7 +57,7 @@ kpackagetool6 --type Plasma/Applet --install ./milkdrop-plasma-x86_64.plasmoid
 ```
 
 The widget downloads its update archive automatically. For manual installation, use the `.plasmoid` file.
-For other Linux distributions or CPU architectures, build the widget from source.
+Build from source if your system cannot load the plugin or uses a different CPU architecture.
 
 ## Build from source
 
@@ -116,9 +117,13 @@ plasmashell --replace &
 ## Automatic updates
 
 The complete widget checks GitHub Releases once a day while Plasma runs.
-Automatic updates are on by default for user installations on the systems listed above.
-This includes installations from source. Turn off automatic updates to keep a local build.
-If you installed version 0.1.0 outside Debian, upgrade once from the download directory to enable automatic updates.
+Automatic updates are on by default for user installations of the release package on compatible systems.
+Local builds can also update on the listed Debian, Fedora, Ubuntu and Arch Linux releases.
+On derivatives with their own distribution ID, local builds require manual updates.
+Turn off automatic updates to keep a local build.
+Fedora 45 and newly supported derivatives such as CachyOS require one manual upgrade from widget version 0.1.1.
+Widget version 0.1.0 requires a manual upgrade on all supported systems outside Debian.
+Download the new installer. Run this command from the download directory.
 
 ```sh
 kpackagetool6 --type Plasma/Applet --upgrade ./milkdrop-plasma-x86_64.plasmoid
