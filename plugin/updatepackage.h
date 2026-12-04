@@ -22,8 +22,9 @@ struct ReleaseAsset
 };
 
 bool supportsDistribution(const QString &id, const QString &version, const QStringList &parents);
-std::optional<ReleaseAsset> availableAsset(const QByteArray &json, const QVersionNumber &installed);
+std::optional<ReleaseAsset> availableAsset(const QByteArray &json, const QVersionNumber &installed, const QString &stagedPath);
 QVersionNumber packageVersion(const QString &path);
+QVersionNumber completePackageVersion(const QString &path);
 bool stagePackage(const QString &archivePath, const ReleaseAsset &asset, const QString &stagedPath);
 bool activatePackage(const QString &installedPath, const QString &stagedPath, const QVersionNumber &running);
 }
