@@ -172,7 +172,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["debian:13", "ubuntu:26.04", "fedora:44", "archlinux:base"]
+        image: ["debian:13", "ubuntu:26.04", "fedora:44", "fedora:45", "archlinux:base", "cachyos/cachyos:latest"]
     container: ${{ matrix.image }}
     steps:
       - name: Install the desktop libraries and software Vulkan driver
@@ -190,7 +190,7 @@ jobs:
               dnf -y --setopt=install_weak_deps=False install kf6-kpackage libplasma qt6-qtdeclarative \
                 pipewire-libs libarchive mesa-vulkan-drivers vulkan-loader
               ;;
-            archlinux:*)
+            archlinux:*|cachyos/*)
               pacman -Syu --noconfirm --needed kpackage libplasma qt6-declarative libpipewire libarchive vulkan-swrast
               ;;
           esac
@@ -277,7 +277,7 @@ jobs:
               --draft \
               --verify-tag \
               --title "$RELEASE_TAG" \
-              --notes 'For Debian 13, Fedora KDE 44, Kubuntu 26.04 and Arch Linux on x86-64, download the .plasmoid file. Open **Add Widgets** → **Get New…** → **Install Widget From Local File**.' \
+              --notes 'The x86-64 installer supports Debian 13, Fedora KDE 44 and 45, Kubuntu 26.04, Arch Linux and compatible derivatives such as CachyOS. Download the .plasmoid file. Open **Add Widgets** → **Get New…** → **Install Widget From Local File**.' \
               --generate-notes
           fi
 

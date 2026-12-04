@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 #include <QVersionNumber>
 
@@ -20,6 +21,7 @@ struct ReleaseAsset
     qint64 size;
 };
 
+bool supportsDistribution(const QString &id, const QString &version, const QStringList &parents);
 std::optional<ReleaseAsset> availableAsset(const QByteArray &json, const QVersionNumber &installed);
 QVersionNumber packageVersion(const QString &path);
 bool stagePackage(const QString &archivePath, const ReleaseAsset &asset, const QString &stagedPath);

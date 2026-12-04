@@ -1,9 +1,11 @@
 #include "widgetupdates.h"
 
+#include <KOSRelease>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QHash>
 #include <QLockFile>
 #include <QNetworkReply>
 #include <QStandardPaths>
@@ -11,6 +13,7 @@
 #include <QTemporaryFile>
 #include <QtConcurrentRun>
 
+#include <algorithm>
 #include <memory>
 #include <sys/file.h>
 #include <sys/timerfd.h>
@@ -34,15 +37,6 @@ QNetworkRequest requestFor(const QUrl &url)
     return request;
 }
 
-bool supportedPlatform()
-{
-    static const QStringList releases{QStringLiteral("debian-13"), QStringLiteral("fedora-44"),
-                                      QStringLiteral("ubuntu-26.04"), QStringLiteral("arch")};
-    const auto system = QSysInfo::productType();
-    const auto release = system == QStringLiteral("arch") ? system : system + u'-' + QSysInfo::productVersion();
-    return QSysInfo::buildCpuArchitecture() == QStringLiteral("x86_64") && releases.contains(release);
-}
-
 bool userPackage(const QFileInfo &installed, const QString &source)
 {
     return !source.isEmpty() && source == installed.canonicalFilePath()
@@ -60,6 +54,22 @@ bool lockSession(QFile &file)
     file.close();
     return false;
 }
+}
+
+bool WidgetUpdate::supportsDistribution(const QString &id, const QString &version, const QStringList &parents)
+{
+    static const QHash<QString, QStringList> releases{
+        {QStringLiteral("arch"), {}},
+        {QStringLiteral("debian"), {QStringLiteral("13")}},
+        {QStringLiteral("fedora"), {QStringLiteral("44"), QStringLiteral("45")}},
+        {QStringLiteral("ubuntu"), {QStringLiteral("26.04")}},
+    };
+    const auto system = releases.constFind(id);
+    if (system != releases.cend()) {
+        return system->isEmpty() || system->contains(version);
+    }
+    // A derivative can use a version number that differs from its parent.
+    return std::any_of(parents.cbegin(), parents.cend(), [](const QString &parent) { return releases.contains(parent); });
 }
 
 WidgetUpdateService::WidgetUpdateService(const QString &packagePath, QObject *parent)
@@ -284,7 +294,11 @@ void WidgetUpdateService::activate()
 
 QObject *WidgetUpdates::forPackage(const QUrl &package) const
 {
-    if (!supportedPlatform() || !package.isLocalFile()) {
+    if (!package.isLocalFile() || QSysInfo::buildCpuArchitecture() != QStringLiteral("x86_64")) {
+        return nullptr;
+    }
+    static const KOSRelease system;
+    if (!WidgetUpdate::supportsDistribution(system.id(), system.versionId(), system.idLike())) {
         return nullptr;
     }
     const auto dataPath = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);

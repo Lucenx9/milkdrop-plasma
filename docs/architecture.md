@@ -264,10 +264,11 @@ The model needs an active view and captured sound. It uses the audio update sign
 
 ## Widget updates
 
-The native QML module checks GitHub on x86-64 builds for Debian 13, Fedora 44, Ubuntu 26.04 and Arch Linux.
-Kubuntu uses the Ubuntu system ID. Arch uses a rolling release.
-The release workflow installs the same Debian-built package on each system before publication.
-After a distribution upgrade, the updater checks the new system version. An unlisted version requires a manual widget upgrade when support becomes available.
+The native QML module checks GitHub on x86-64 builds for Debian 13, Fedora 44 and 45, Ubuntu 26.04 and Arch Linux.
+For other distribution IDs, the module checks the parent IDs in the `ID_LIKE` field of `os-release`.
+A derivative can use updates if it lists a supported parent and has compatible libraries.
+CachyOS lists Arch Linux as its parent. Kubuntu uses the Ubuntu system ID.
+The release workflow tests the same Debian-built package on the listed systems and CachyOS before publication.
 One process-wide timer checks the saved time before each request. The timer includes time in suspend.
 A file lock prevents concurrent checks across Plasma processes.
 The updater writes the time of each attempt to `milkdrop-plasma/updates.ini` in the user configuration directory.

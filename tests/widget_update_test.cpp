@@ -30,6 +30,20 @@ void expect(bool success, const char *message)
     }
 }
 
+void checksDistributionSupport()
+{
+    using WidgetUpdate::supportsDistribution;
+    expect(supportsDistribution("fedora", "44", {}), "Fedora 44 lost update support.");
+    expect(supportsDistribution("fedora", "45", {}), "Fedora 45 has no update support.");
+    expect(supportsDistribution("arch", "", {}), "Arch Linux has no update support.");
+    expect(supportsDistribution("cachyos", "", {"arch"}), "CachyOS has no update support.");
+    expect(supportsDistribution("custom", "1", {"other", "fedora"}), "The updater ignored a parent distribution.");
+    expect(supportsDistribution("custom", "1", {"ubuntu", "debian"}), "The updater rejected an Ubuntu derivative.");
+    expect(supportsDistribution("custom", "1", {"debian"}), "The updater rejected a Debian derivative.");
+    expect(!supportsDistribution("ubuntu", "22.04", {"debian"}), "The updater accepted an unsupported Ubuntu version.");
+    expect(!supportsDistribution("other", "45", {"archived"}), "The updater accepted an unrelated distribution.");
+}
+
 void selectsOnlyNewCompatibleReleases()
 {
     const auto download = QStringLiteral(
@@ -223,6 +237,7 @@ int main(int argc, char **argv)
         if (argc == 3) {
             checksReleaseArchive(QString::fromLocal8Bit(argv[1]), QString::fromLocal8Bit(argv[2]));
         } else {
+            checksDistributionSupport();
             selectsOnlyNewCompatibleReleases();
             stagesAndActivatesOnlyValidPackages();
             checksUpdateOnQuit(app);

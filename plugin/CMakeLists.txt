@@ -12,7 +12,7 @@ target_include_directories(milkdropaudio PRIVATE "${PROJECT_SOURCE_DIR}/renderer
 
 if(MILKDROP_IMPORT_PRESETS)
     target_sources(milkdropaudio PRIVATE widgetupdates.cpp widgetupdates.h updatepackage.cpp updatepackage.h updaterelease.cpp)
-    target_link_libraries(milkdropaudio PRIVATE LibArchive::LibArchive)
+    target_link_libraries(milkdropaudio PRIVATE LibArchive::LibArchive KF6::CoreAddons)
 endif()
 
 include(ECMQmlModule)
