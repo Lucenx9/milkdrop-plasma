@@ -229,8 +229,7 @@ void WidgetUpdateService::readRelease(QNetworkReply *reply, const QByteArray &js
     if (!finishReply(reply)) {
         return;
     }
-    const auto asset = WidgetUpdate::availableAsset(json, m_runningVersion);
-    if (asset && asset->version > WidgetUpdate::packageVersion(m_stagedPath)) {
+    if (const auto asset = WidgetUpdate::availableAsset(json, m_runningVersion, m_stagedPath)) {
         download(*asset);
     }
 }

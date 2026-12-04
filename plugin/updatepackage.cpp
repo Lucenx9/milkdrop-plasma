@@ -114,11 +114,6 @@ bool hasRuntimeFiles(const QString &path)
         && QFileInfo(package, QStringLiteral("contents/bin/milkdrop-preset-renderer")).isExecutable();
 }
 
-QVersionNumber completePackageVersion(const QString &path)
-{
-    return hasRuntimeFiles(path) ? packageVersion(path) : QVersionNumber{};
-}
-
 bool verifiedArchive(QFile &file, const ReleaseAsset &asset)
 {
     if (!file.open(QIODevice::ReadOnly) || file.size() != asset.size) {
@@ -161,6 +156,11 @@ bool publishPackage(const QString &candidate, const QString &stagedPath, const Q
     }
     return QDir().rename(candidate, stagedPath);
 }
+}
+
+QVersionNumber completePackageVersion(const QString &path)
+{
+    return hasRuntimeFiles(path) ? packageVersion(path) : QVersionNumber{};
 }
 
 bool stagePackage(const QString &archivePath, const ReleaseAsset &asset, const QString &stagedPath)

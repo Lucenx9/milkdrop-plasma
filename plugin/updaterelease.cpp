@@ -74,7 +74,7 @@ QVersionNumber packageVersion(const QString &path)
     return stableVersion(plugin.value(QStringLiteral("Version")).toString());
 }
 
-std::optional<ReleaseAsset> availableAsset(const QByteArray &json, const QVersionNumber &installed)
+std::optional<ReleaseAsset> availableAsset(const QByteArray &json, const QVersionNumber &installed, const QString &stagedPath)
 {
     if (installed.isNull()) {
         return std::nullopt;
@@ -86,7 +86,7 @@ std::optional<ReleaseAsset> availableAsset(const QByteArray &json, const QVersio
     }
     const auto tag = release.value(QStringLiteral("tag_name")).toString();
     const auto version = tag.startsWith(u'v') ? stableVersion(tag.sliced(1)) : QVersionNumber{};
-    if (version <= installed) {
+    if (version <= installed || version <= completePackageVersion(stagedPath)) {
         return std::nullopt;
     }
 

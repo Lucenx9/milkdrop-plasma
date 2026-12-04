@@ -45,25 +45,38 @@ void checksDistributionSupport()
     expect(!supportsDistribution("other", "45", {"archived"}), "The updater accepted an unrelated distribution.");
 }
 
-void selectsOnlyNewCompatibleReleases()
+QJsonObject releaseAsset(qint64 size, const QByteArray &sha256)
 {
     const auto download = QStringLiteral(
         "https://github.com/Lucenx9/milkdrop-plasma/releases/download/v1.10.0/milkdrop-plasma-x86_64.tar.gz");
-    QJsonObject asset{
+    return {
         {QStringLiteral("name"), QStringLiteral("milkdrop-plasma-x86_64.tar.gz")},
         {QStringLiteral("state"), QStringLiteral("uploaded")},
-        {QStringLiteral("size"), 100},
+        {QStringLiteral("size"), size},
         {QStringLiteral("browser_download_url"), download},
-        {QStringLiteral("digest"), QStringLiteral("sha256:") + QString(64, u'a')},
+        {QStringLiteral("digest"), QStringLiteral("sha256:") + QString::fromLatin1(sha256.toHex())},
     };
-    QJsonObject release{
+}
+
+QJsonObject stableRelease()
+{
+    return {
         {QStringLiteral("tag_name"), QStringLiteral("v1.10.0")},
         {QStringLiteral("draft"), false},
         {QStringLiteral("prerelease"), false},
     };
+}
+
+void selectsOnlyNewCompatibleReleases()
+{
+    const QTemporaryDir directory;
+    expect(directory.isValid(), "Cannot create the test directory.");
+    auto release = stableRelease();
+    auto asset = releaseAsset(100, QByteArray(32, '\xaa'));
+    const auto download = asset.value(QStringLiteral("browser_download_url")).toString();
     const auto select = [&](const QVersionNumber &installed) {
         release.insert(QStringLiteral("assets"), QJsonArray{asset});
-        return WidgetUpdate::availableAsset(QJsonDocument(release).toJson(), installed);
+        return WidgetUpdate::availableAsset(QJsonDocument(release).toJson(), installed, directory.path());
     };
     const auto candidate = select({1, 9, 0});
     expect(candidate.has_value(), "The stable update is missing.");
@@ -133,6 +146,29 @@ WidgetUpdate::ReleaseAsset readAsset(const QString &path, const QVersionNumber &
     expect(file.open(QIODevice::ReadOnly), "Cannot open the update file.");
     expect(hash.addData(&file), "Cannot read the update file.");
     return {version, {}, hash.result(), file.size()};
+}
+
+void recoversIncompleteUpdates()
+{
+    const QTemporaryDir directory;
+    expect(directory.isValid(), "Cannot create the test directory.");
+    const auto staged = directory.filePath(QStringLiteral("staged"));
+    const auto bundle = directory.filePath(QStringLiteral("update.tar.gz"));
+    writeArchive(bundle);
+    const auto asset = readAsset(bundle, {1, 10, 0});
+    expect(WidgetUpdate::stagePackage(bundle, asset, staged), "Cannot prepare the update.");
+
+    auto release = stableRelease();
+    release.insert(QStringLiteral("assets"), QJsonArray{releaseAsset(asset.size, asset.sha256)});
+    const auto json = QJsonDocument(release).toJson();
+    const QVersionNumber installed(1, 9, 0);
+    expect(!WidgetUpdate::availableAsset(json, installed, staged), "The updater requested a complete package again.");
+    const auto shader = QDir(staged).filePath(QStringLiteral("contents/shaders/warp.frag.qsb"));
+    expect(QFile::remove(shader), "Cannot remove the test shader.");
+    const auto replacement = WidgetUpdate::availableAsset(json, installed, staged);
+    expect(replacement.has_value(), "The updater skipped an incomplete package.");
+    expect(WidgetUpdate::stagePackage(bundle, *replacement, staged), "The updater did not prepare the package again.");
+    expect(QFileInfo::exists(shader), "The updater did not restore the shader.");
 }
 
 void stagesAndActivatesOnlyValidPackages()
@@ -240,6 +276,7 @@ int main(int argc, char **argv)
         } else {
             checksDistributionSupport();
             selectsOnlyNewCompatibleReleases();
+            recoversIncompleteUpdates();
             stagesAndActivatesOnlyValidPackages();
             checksUpdateOnQuit(app);
         }
