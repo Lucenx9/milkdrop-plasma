@@ -265,8 +265,9 @@ The model needs an active view and captured sound. It uses the audio update sign
 ## Widget updates
 
 The native QML module checks GitHub on x86-64 builds for Debian 13, Fedora 44 and 45, Ubuntu 26.04 and Arch Linux.
-For other distribution IDs, the module checks the parent IDs in the `ID_LIKE` field of `os-release`.
-A derivative can use updates if it lists a supported parent and has compatible libraries.
+For other distribution IDs, the release plugin checks the parent IDs in the `ID_LIKE` field of `os-release`.
+A derivative must load the release plugin and list a supported parent to receive updates.
+Local builds skip the parent check because they can load with different system libraries.
 CachyOS lists Arch Linux as its parent. Kubuntu uses the Ubuntu system ID.
 The release workflow tests the same Debian-built package on the listed systems and CachyOS before publication.
 One process-wide timer checks the saved time before each request. The timer includes time in suspend.

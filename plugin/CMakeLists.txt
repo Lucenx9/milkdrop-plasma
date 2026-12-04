@@ -11,6 +11,10 @@ target_link_libraries(milkdropaudio PRIVATE PkgConfig::PipeWire Qt6::Quick Qt6::
 target_include_directories(milkdropaudio PRIVATE "${PROJECT_SOURCE_DIR}/renderer")
 
 if(MILKDROP_IMPORT_PRESETS)
+    option(MILKDROP_RELEASE_PACKAGE "Build the plugin for the release installer" OFF)
+    if(MILKDROP_RELEASE_PACKAGE)
+        target_compile_definitions(milkdropaudio PRIVATE MILKDROP_RELEASE_PACKAGE)
+    endif()
     target_sources(milkdropaudio PRIVATE widgetupdates.cpp widgetupdates.h updatepackage.cpp updatepackage.h updaterelease.cpp)
     target_link_libraries(milkdropaudio PRIVATE LibArchive::LibArchive KF6::CoreAddons)
 endif()

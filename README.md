@@ -117,8 +117,10 @@ plasmashell --replace &
 ## Automatic updates
 
 The complete widget checks GitHub Releases once a day while Plasma runs.
-Automatic updates are on by default for user installations on the systems listed above.
-This includes installations from source. Turn off automatic updates to keep a local build.
+Automatic updates are on by default for user installations of the release package on compatible systems.
+Local builds can also update on the listed Debian, Fedora, Ubuntu and Arch Linux releases.
+On derivatives with their own distribution ID, local builds require manual updates.
+Turn off automatic updates to keep a local build.
 Fedora 45 and newly supported derivatives such as CachyOS require one manual upgrade from widget version 0.1.1.
 Widget version 0.1.0 requires a manual upgrade on all supported systems outside Debian.
 Download the new installer. Run this command from the download directory.

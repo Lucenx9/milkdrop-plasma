@@ -40,6 +40,7 @@ void checksDistributionSupport()
     expect(supportsDistribution("custom", "1", {"other", "fedora"}), "The updater ignored a parent distribution.");
     expect(supportsDistribution("custom", "1", {"ubuntu", "debian"}), "The updater rejected an Ubuntu derivative.");
     expect(supportsDistribution("custom", "1", {"debian"}), "The updater rejected a Debian derivative.");
+    expect(!supportsDistribution("custom", "1", {}), "The updater accepted a derivative without a release plugin or parent ID.");
     expect(!supportsDistribution("ubuntu", "22.04", {"debian"}), "The updater accepted an unsupported Ubuntu version.");
     expect(!supportsDistribution("other", "45", {"archived"}), "The updater accepted an unrelated distribution.");
 }

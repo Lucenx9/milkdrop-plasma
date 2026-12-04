@@ -298,7 +298,13 @@ QObject *WidgetUpdates::forPackage(const QUrl &package) const
         return nullptr;
     }
     static const KOSRelease system;
-    if (!WidgetUpdate::supportsDistribution(system.id(), system.versionId(), system.idLike())) {
+    // A local build can load on a derivative that cannot load the release binary.
+#ifdef MILKDROP_RELEASE_PACKAGE
+    const auto parents = system.idLike();
+#else
+    const QStringList parents;
+#endif
+    if (!WidgetUpdate::supportsDistribution(system.id(), system.versionId(), parents)) {
         return nullptr;
     }
     const auto dataPath = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);

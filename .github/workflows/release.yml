@@ -107,7 +107,9 @@ jobs:
         run: rustup default 1.94.0
 
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+        run: >-
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr
+          -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DMILKDROP_RELEASE_PACKAGE=ON
 
       - name: Build the plugin and compile the shaders
         run: cmake --build build --parallel
